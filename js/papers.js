@@ -121,7 +121,7 @@
   };
   /* Taking back a payment, a credit note or a bill. Always asks why. */
   const TakeBack = {
-    props: ['title', 'whys', 'button', 'wrong'], emits: ['go', 'back'], data() { return { why: this.whys[0] }; },
+    props: ['title', 'whys', 'button', 'wrong'], emits: ['go', 'back'], data() { return { why: this.whys[0] }; }, mounted() { this.$el.scrollIntoView({ block: 'nearest' }); }, // it may open below what a phone shows
     template: `<form class="ask-box" @submit.prevent="$emit('go', why)"><p><strong>{{ title }}</strong></p><p><slot></slot></p>
       <div class="fields"><label>Why<select v-model="why"><option v-for="w in whys">{{ w }}</option></select></label></div>
       <p class="trouble" role="alert" v-if="wrong">{{ wrong }}</p><div class="acts"><button class="main">{{ button }}</button><button type="button" class="quiet" @click="$emit('back')">Back</button></div></form>`,

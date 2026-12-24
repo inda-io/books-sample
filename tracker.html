@@ -48,7 +48,7 @@ const ROAD = [
   ['done', 'Sample screens', 'Online, ready to try'],
   ['done', 'Database and API', 'First version built'],
   ['done', 'API catches up', 'Does what the sample does, tested on made-up data'],
-  ['next', 'Real screens', 'Accounts, Add a statement, Invoices, Bills and Settings work. Tax and the accountant’s tools come next'],
+  ['next', 'Real screens', 'The daily screens, Settings and the accountant’s tools work. Reports and Tax come next'],
   ['', 'Your own books', 'Read from Zoho, 2026–27'],
   ['', 'Run beside Zoho', 'Until you, accountant and CA are happy']];
 const WAIT = [
@@ -86,7 +86,7 @@ const ASK = {
     ['From which dates did the 1%, 1.5%, 6% and 7.5% GST rates apply, and when did 28% fully end?', 'Not confirmed. A company can turn each one on.'],
     ['If an audited year has the right amount under the wrong account, is a journal in the current year the right fix?', 'That is the only way Books allows, as an audited year can’t change.']]};
 const BUILD = [
-  ['Real screens', 'Accounts, Add a statement, Invoices with quotes and orders, Bills with purchase orders, and Settings under Manage are done: they run on the API and do the same as the sample. Next are Tax and the accountant’s tools.'],
+  ['Real screens', 'Accounts, Add a statement, Invoices with quotes and orders, Bills with purchase orders, and under Manage: Settings, closing and reopening months, correcting an entry and journals. They run on the API and do the same as the sample. Next are Reports and Tax.'],
   ['Sign-in', 'Works with the real Inda on a developer’s computer. Signing out there is still to be tried, and so is a second person.'],
   ['Invoice PDF', 'Its own button that downloads the file, apart from Print. Until then the real page saves a PDF through the browser’s print window.'],
   ['Real bank files', 'Excel, old and new, CSV and web pages named .xls can be read. Only tried on made-up statements so far; PDF isn’t read.']];
@@ -96,6 +96,7 @@ const DECIDED = [
   ['Attachments on a statement line', 'A clip on every line under Accounts, so a small expense can have its receipt without opening another page.'],
   ['Taking something back', 'Works in the sample and the API. In an open month it goes, with its reversal on record. In a closed month the opposite counts from today. In an audited year it is refused.'],
   ['Books works without Zoho', 'Books keeps every record itself. Zoho is only a reference to check against, for the true figures and for compliance.'],
+  ['Connecting Zoho', 'Each company connects its own Zoho under Manage, in Settings. The keys are stored encrypted with that company’s books, never in the server’s settings. The page comes with the Zoho work.'],
   ['Accounts are named by bank', 'Such as ICICI Account 4417, IDFC Account 9082 and HDFC Card 3310. No savings accounts, as a company doesn’t have one.'],
   ['Monthly closing can be undone', 'Any closed month can be reopened, changed and closed again.'],
   ['Only the year-end audit is final', 'Later changes are agreed with the customer or supplier and come as a credit note in the current year.'],

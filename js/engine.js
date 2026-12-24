@@ -87,7 +87,7 @@
     const half = Math.round(amt / 2);
     return [[`CGST ${side}`, half], [`SGST ${side}`, amt - half]];
   }
-  const headOf = e => e.kind === 'move' ? e.head || MOVES[e.what].acct : e.kind === 'earn' ? e.head || (e.what === 'Interest' ? 'Interest earned' : 'Sales') : CATS.includes(e.what) ? e.what : e.head || 'Other expenses';
+  const headOf = e => e.kind === 'move' ? e.head || (MOVES[e.what] || {}).acct : e.kind === 'earn' ? e.head || (e.what === 'Interest' ? 'Interest earned' : 'Sales') : CATS.includes(e.what) ? e.what : e.head || 'Other expenses';
   function journal(s) {
     // An account added after April was closed opens on the first day still open.
     const out = [{ date: s.start, ref: '', text: 'Opening balances', rows: Object.entries(s.opening).filter(([a]) => !s.openedOn[a]).map(([a, n]) => [ledgerName(s, a), n]) }];
