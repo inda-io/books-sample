@@ -2,6 +2,7 @@
    Debits are positive and credits negative. Nothing here knows about the screen.
    Bank accounts, cards and cash are all just accounts. Only cash has no statement to match. */
 (function (g) {
+  const NO_CREDIT = ['Staff food']; // GST on these can't be claimed back
   const CATS = ['Printing', 'Rent', 'Salaries', 'Freelancers', 'Software', 'Travel', 'Electricity', 'Office supplies', 'Staff food', 'Bank and gateway fees'];
   // Moves other than between two of your own accounts. dir 1: money comes in. dir -1: money goes out.
   const MOVES = {
@@ -24,9 +25,10 @@
   const gstOf = e => e.items ? sum(e.items, i => i.gst) : Math.round(e.base * (e.rate || 0) / 100); // items carry their own GST, so an invoice can mix rates
   const totalOf = e => e.base + gstOf(e);
   const adjOf = e => sum(e.adj, a => a.amt);
+  const credited = e => sum(e.adj.filter(a => a.type === 'credit'), a => a.amt);
   const settledMove = e => e.paid.length === (transfer(e) ? 2 : 1);
   const paidOf = e => e.kind === 'move' ? (settledMove(e) ? totalOf(e) : 0) : sum(e.paid, p => p.amt);
-  const balance = e => totalOf(e) - adjOf(e) - paidOf(e);
+  const balance = e => e.gone ? 0 : totalOf(e) - adjOf(e) - paidOf(e); // nothing is due on something taken out of the books
   const open = l => l.links.length === 0;
   const entry = (s, id) => s.entries.find(e => e.id === id);
   const account = (s, id) => s.accounts.find(a => a.id === id);
@@ -108,10 +110,17 @@
         if (a.type === 'tds') rows.push([d > 0 ? 'TDS customers deducted' : 'TDS we deducted', d * a.amt]);
         if (a.type === 'round') rows.push(['Rounding', d * a.amt]);
         if (a.type === 'fee') rows.push(['Bank and gateway fees', a.amt - a.gst], ...gstSplit(s, {}, a.gst, 'on purchases'));
-        if (a.type === 'credit') { const tax = e.noitc ? 0 : Math.round(a.amt * gst / total); rows.push([acct, d * (a.amt - tax)], ...gstSplit(s, e, d * tax, side)); }
+        if (a.type === 'credit') { // one taken back is the exact opposite, odd paisa included
+          const way = a.amt < 0 ? -1 : 1, tax = e.noitc ? 0 : Math.round(way * a.amt * gst / total);
+          rows.push([acct, d * (a.amt - way * tax)], ...gstSplit(s, e, d * tax, side).map(([h, n]) => [h, way * n]));
+        }
         add(a.date, e, `${a.label}, ${e.who}`, rows);
       }
-      e.paid.forEach(p => add(p.date, e, `${p.amt < 0 ? (d > 0 ? 'Refunded to' : 'Refund from') : d > 0 ? 'Received from' : 'Paid to'} ${e.who}`, [[ledgerName(s, p.acct), d * p.amt], [due, -d * p.amt]]));
+      e.paid.forEach(p => add(p.date, e, `${p.undoes ? 'Taken back, cash' : p.amt < 0 ? (d > 0 ? 'Refunded to' : 'Refund from') : d > 0 ? 'Received from' : 'Paid to'} ${e.who}`, [[ledgerName(s, p.acct), d * p.amt], [due, -d * p.amt]]));
+      if (e.gone) { // taken out after its month closed: everything it posted, and any journal that corrected it, goes back today
+        const t = net([...out.filter(j => j.ref === e.id), ...s.journals.filter(j => j.fixes === e.id)]);
+        add(e.gone.on, e, `Taken out: ${e.who || e.what}`, Object.entries(t).map(([a, n]) => [a, -n]));
+      }
     }
     // What was posted before an entry was corrected, and its reversal. Together they come to nothing, but both stay on record.
     for (const u of s.undone) out.push({ ...u, gone: true }, { ...u, text: `Reversed: ${u.text}`, rows: u.rows.map(([a, n]) => [a, -n]), gone: true });
@@ -138,7 +147,7 @@
   // Two contacts joined into one: the old one points to the new one, and its entries keep the name they were made with.
   const person = (s, who) => { let w = who; while ((s.contacts[w] || {}).joined) w = s.contacts[w].joined; return w; };
   /* What is over on an invoice or bill: a refund owed because of a credit note, or simply more than was asked for */
-  function over(e) { const extra = Math.max(0, -balance(e)), credited = sum(e.adj.filter(a => a.type === 'credit'), a => a.amt), refund = Math.min(extra, credited); return { refund, advance: extra - refund }; }
+  function over(e) { const extra = Math.max(0, -balance(e)), refund = Math.min(extra, credited(e)); return { refund, advance: extra - refund }; }
   const known = (s, who, text) => [...new Set([who, person(s, who)])].flatMap(p => [p, (s.contacts[p] || {}).onBank]).filter(Boolean).some(n => { const w = words(n).filter(Boolean).slice(0, 2); return w.length && w.every(x => text.includes(x)); });
   const days = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
   function candidates(s, l) {
@@ -149,7 +158,7 @@
   const fee = gap => { const base = Math.round(gap / 1.18); return { type: 'fee', amt: gap, gst: gap - base, label: 'Gateway fee' }; };
   function explain(e, gap, l) {
     if (!gap) return { adj: null, kind: 'exact' };
-    const total = totalOf(e), fresh = !e.adj.length && !e.paid.length;
+    const total = totalOf(e), fresh = !adjOf(e) && !paidOf(e);
     if (Math.abs(gap) <= 500) return { kind: 'round', adj: { type: 'round', amt: gap, label: 'Rounded off' } };
     if (fresh && gap > 0) {
       for (const rate of TDS_RATES) if (Math.abs(gap - e.base * rate / 100) <= 100) return { kind: 'tds', rate, adj: { type: 'tds', rate, amt: gap, label: `TDS ${rate}%` } };
@@ -190,6 +199,7 @@
   const stamp = (s, text) => s.log.push({ n: s.log.length + 1, at: new Date().toISOString(), who: 'You', text });
   const rs = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
   function match(s, l, parts, adj) {
+    if (l.files) { (parts[0].e.files ||= []).push(...l.files); delete l.files; } // what was attached to the line goes with it
     for (const p of parts) {
       p.e.paid.push({ line: l.id, acct: l.acct, amt: p.amt, date: l.date });
       l.links.push({ id: p.e.id, amt: p.amt });
@@ -205,6 +215,7 @@
   function create(s, d) {
     if (d.who) d = { ...d, who: person(s, d.who) };
     const n = 1 + Math.max(0, ...s.entries.map(e => +(/^[ESM]-(\d+)$/.exec(e.id) || [0, 0])[1])), { cash, ...rest } = d;
+    if (NO_CREDIT.includes(d.what) && totalOf(rest) > rest.base) rest.noitc = true;
     s.entries.push({ id: (d.kind === 'earn' ? 'E-' : d.kind === 'move' ? 'M-' : 'S-') + n, no: '', who: '', rate: 0, adj: [], paid: [], inter: !!(s.contacts[d.who] || {}).inter, ...rest });
     const e = s.entries[s.entries.length - 1];
     if (cash) e.paid.push({ acct: 'cash', amt: totalOf(e), date: e.date });
@@ -245,9 +256,10 @@
     const gone = new Set();
     for (const { id } of l.links) {
       const e = entry(s, id);
-      if (e.fromLine) { gone.add(id); s.entries.splice(s.entries.indexOf(e), 1); continue; }
+      if (e.fromLine) { if ((e.files || []).length) l.files = e.files; gone.add(id); s.entries.splice(s.entries.indexOf(e), 1); continue; }
       e.paid = e.paid.filter(p => p.line !== l.id);
       if (e.kind === 'earn' && e.adj.some(a => a.line === l.id && a.type === 'tds') && s.contacts[person(s, e.who)]) delete s.contacts[person(s, e.who)].tds;
+      e.adj.filter(a => a.line === l.id && /^CN-\d+$/.test(a.no)).forEach(a => { s.notes = Math.max(s.notes || 0, +a.no.slice(3)); }); // a number once given is never used again
       e.adj = e.adj.filter(a => a.line !== l.id);
     }
     l.links = [];
@@ -338,6 +350,7 @@
   function fixable(s, e) {
     if (transfer(e)) return { no: 'This is a transfer between two of the company’s accounts. If it is wrong, undo its match on Accounts.' };
     if (e.kind === 'move' && /paid$/.test(e.what)) return { no: 'This pays tax to the government. If it is wrong, undo its match on Accounts.' };
+    if (e.gone) return { no: `This was taken out of the books on ${dayName(e.gone.on)}.` };
     if (isAudited(s, e.date)) return { no: FINAL, audited: true };
     const spend = e.kind === 'spend', shut = own(s, e).some(j => isClosed(s, j.date)) || s.journals.some(j => j.fixes === e.id);
     return { head: true, date: spend && !shut, gst: spend && !taxKept(e) && (!e.items || e.items.length === 1), shut, invoice: !!e.no, tds: spend && taxKept(e) };
@@ -353,12 +366,53 @@
     }
     e.noitc = !!gstOf(e) && !w.claim;
   }
+  /* ---- taking something back ----
+     Month still open: it goes, and both the posting and its reversal stay in the journal on its own date.
+     Month closed: it stays, and the opposite is posted today. Audited year: refused. */
+  function retract(s, e, act) {
+    const left = own(s, e); act();
+    (s.entries.includes(e) ? own(s, e) : []).forEach(j => { const i = left.findIndex(x => JSON.stringify(x) === JSON.stringify(j)); if (i >= 0) left.splice(i, 1); });
+    s.undone.push(...left.map(j => ({ ref: e.id, ...j })));
+  }
+  const needWhy = why => (why || '').trim() ? null : { wrong: 'Say why. It is kept in the change log.' };
+  function takeBack(s, e, list, x, twin, text, why) {
+    if (!x || x.back || x.undoes || e.gone) return { wrong: 'This is already taken back.' };
+    if (isAudited(s, x.date)) return { wrong: FINAL };
+    if (needWhy(why)) return needWhy(why);
+    if (isClosed(s, x.date)) { x.back = s.today; e[list].push({ ...twin, amt: -x.amt, date: s.today, undoes: true }); }
+    else retract(s, e, () => { e[list] = e[list].filter(y => y !== x); });
+    stamp(s, `${text}: ${why.trim()}`); return { ok: true };
+  }
+  const named = e => e.no || (e.kind === 'spend' && e.bill ? `the bill from ${e.who}` : e.who || e.what);
+  function undoCash(s, id, i, why) { const e = entry(s, id), p = e.paid[i]; return p && p.acct !== 'cash' ? { wrong: 'This came from a statement. Undo its match on Accounts.' } : takeBack(s, e, 'paid', p, { acct: 'cash' }, `Took back the cash payment of ${rs(Math.abs((p || { amt: 0 }).amt))} on ${named(e)}`, why); }
+  function undoNote(s, id, i, why) {
+    const e = entry(s, id), a = e.adj[i];
+    if (e.kind !== 'spend' || !a || a.type !== 'credit' || a.line) return { wrong: 'Only a supplier’s credit note can be taken back here.' };
+    return takeBack(s, e, 'adj', a, { type: 'credit', no: a.no, label: `Credit note ${a.no} taken back` }, `Took back credit note ${a.no} for ${rs(a.amt)} from ${e.who}`, why);
+  }
+  function removable(s, e) {
+    if (e.kind === 'move' || e.no) return { no: e.no ? 'A sent invoice stays. Use a credit note.' : 'Undo its match on Accounts.' };
+    if (e.gone) return { no: 'This is already taken out.' };
+    if (isAudited(s, e.date)) return { no: FINAL };
+    if (e.paid.some(p => p.line)) return { no: 'A payment from the bank is matched to this. Undo that match on Accounts first.' };
+    if (e.adj.some(a => a.type === 'credit' && !a.back && !a.undoes)) return { no: 'Take back their credit note first.' };
+    return { later: own(s, e).some(j => isClosed(s, j.date)) || s.journals.some(j => j.fixes === e.id) };
+  }
+  function remove(s, id, why) {
+    const e = entry(s, id), can = removable(s, e);
+    if (can.no) return { wrong: can.no };
+    if (needWhy(why)) return needWhy(why);
+    if (can.later) e.gone = { on: s.today, why: why.trim() }; else retract(s, e, () => { s.entries = s.entries.filter(x => x !== e); });
+    stamp(s, `Took out ${named(e)}, ${rs(totalOf(e))}${e.ref ? `, bill ${e.ref}` : ''}${can.later ? ', as of today' : ''}: ${why.trim()}`);
+    return { ok: true, stays: !!can.later };
+  }
   function fix(s, id, want, why) {
     const e = entry(s, id), can = fixable(s, e), was = nowOf(e), w = { ...was }, wrong = [];
     if (can.no) return { wrong: [['head', can.no]] };
     if (want.head) w.head = want.head;
     if (can.date && want.date) w.date = want.date;
     if (can.gst) { w.rate = +(want.rate ?? was.rate); w.claim = !!(want.claim ?? was.claim); }
+    if (NO_CREDIT.includes(w.head) && e.kind === 'spend' && (w.rate || gstOf(e))) w.claim = false;
     if (!chart(s).some(c => c.name === w.head)) wrong.push(['head', 'Choose an account from the list.']);
     if (e.kind === 'spend' && GST_HEADS.includes(w.head)) wrong.push(['head', 'Change the GST below instead.']);
     if (w.date > s.today) wrong.push(['date', 'The date can’t be in the future.']);
@@ -414,5 +468,5 @@
     return { ours, z };
   }
 
-  g.Books = { closedText, person, over, isAudited, auditYear, audit, FINAL, KINDS, chart, headOf, isClosed, nextToClose, finished, changedMonth, checks, headTotal, close, reopen, postJournal, reverseJournal, addHead, fixable, nowOf, fix, own, dayName, CATS, MOVES, GST_HEADS, sum, transfer, gstOf, totalOf, adjOf, paidOf, balance, open, known, entry, account, accountName, shortName, ledgerName, sign, period, addMonths, lastDay, monthName, journal, balances, candidates, explain, fee, suggest, match, matchNew, matchTransfer, create, accept, certain, undo, start, seller, zoho, stamp, rs };
+  g.Books = { credited, NO_CREDIT, undoCash, undoNote, removable, remove, closedText, person, over, isAudited, auditYear, audit, FINAL, KINDS, chart, headOf, isClosed, nextToClose, finished, changedMonth, checks, headTotal, close, reopen, postJournal, reverseJournal, addHead, fixable, nowOf, fix, own, dayName, CATS, MOVES, GST_HEADS, sum, transfer, gstOf, totalOf, adjOf, paidOf, balance, open, known, entry, account, accountName, shortName, ledgerName, sign, period, addMonths, lastDay, monthName, journal, balances, candidates, explain, fee, suggest, match, matchNew, matchTransfer, create, accept, certain, undo, start, seller, zoho, stamp, rs };
 })(globalThis);

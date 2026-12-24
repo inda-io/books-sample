@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
-  <link rel="stylesheet" href="css/books.css?v=f67b4124">
+  <link rel="stylesheet" href="css/books.css?v=1a63b674">
 </head>
 <body>
 <main id="app" v-cloak>
@@ -29,26 +29,29 @@
         <label :class="{ bad: why('head') }">Account<select v-model="w.head" @change="look2"><optgroup v-for="k in d.kinds" :label="k"><option v-for="c in d.chart.filter(c => c.kind === k)" :value="c.name">{{ c.name }}</option></optgroup></select><em v-if="why('head')">{{ why('head') }}</em></label>
         <label v-if="d.can.date" :class="{ bad: why('date') }">Date<input type="date" v-model="w.date" :max="d.today" @change="look2"><em v-if="why('date')">{{ why('date') }}</em></label>
         <label v-if="d.can.gst">GST in the total<select v-model.number="w.rate" @change="look2"><option v-for="n in withRate(d.rates, w.rate)" :value="n">{{ n ? n + '%' : 'None' }}</option></select></label></div>
-      <label class="check" v-if="d.can.gst && w.rate"><input type="checkbox" v-model="w.claim" @change="look2"> Claim the GST back</label>
-      <p class="hint" v-if="d.can.gst && w.rate && w.claim">Only with a bill that shows the supplier’s GST number.</p>
+      <label class="check" v-if="d.can.gst && w.rate && !d.blocked.includes(w.head)"><input type="checkbox" v-model="w.claim" @change="look2"> Claim the GST back</label>
+      <p class="hint" v-if="d.can.gst && w.rate && !d.blocked.includes(w.head) && w.claim">Only with a bill that shows the supplier’s GST number.</p>
+      <p class="hint" v-if="d.blocked.includes(w.head) && d.e.gst">GST on {{ w.head.toLowerCase() }} can’t be claimed back, so it counts as part of the cost.</p>
       <p class="hint" v-if="d.can.invoice">A sent invoice keeps its amount, date and GST. To reduce it, <a :href="'invoices.html?id=' + d.e.id">add a credit note</a>.</p>
       <p class="hint" v-else-if="d.can.tds">TDS was kept back on this bill, and it stays the same here. To change the GST or the TDS, <a :href="'bills.html?id=' + d.e.id">open the bill</a>.</p>
       <div class="fields"><label class="wide" :class="{ bad: why('why') }">Why<input v-model="reason" placeholder="Such as: it was a printer, not printing"><em v-if="why('why')">{{ why('why') }}</em></label></div>
-      <div class="acts"><button class="main" :disabled="!plan">{{ d.can.shut ? 'Post the correction' : 'Correct it' }}</button><a class="quiet" href="fix.html">Cancel</a></div>
+      <div class="acts"><button class="main" :disabled="!plan">{{ d.can.shut ? 'Post the correction' : 'Correct it' }}</button><a class="quiet" href="fix.html">Cancel</a><button v-if="!d.out.no && !taking" type="button" class="quiet" @click="taking = { wrong: '' }">It shouldn’t be here at all</button></div>
     </div>
     <aside class="beside"><h2>{{ plan ? 'What will change' : 'As it stands' }}</h2>
       <template v-if="plan"><template v-if="plan.out.length"><h3>Reversed</h3><div class="gridwrap"><table class="grid read journal"><tbody v-for="j in plan.out"><tr class="first"><td>{{ day(j.date) }}</td><td colspan="3"><strong>{{ j.text || 'The difference' }}</strong></td></tr><tr v-for="r in j.rows"><td></td><td :class="{ credit: r[1] < 0 }">{{ r[0] }}</td><td class="n">{{ r[1] > 0 ? plain(r[1]) : '' }}</td><td class="n">{{ r[1] < 0 ? plain(r[1]) : '' }}</td></tr></tbody></table></div><h3>Posted instead</h3></template>
         <div class="gridwrap"><table class="grid read journal"><tbody v-for="j in plan.into"><tr class="first"><td>{{ day(j.date) }}</td><td colspan="3"><strong>{{ j.text || 'The difference' }}</strong></td></tr><tr v-for="r in j.rows"><td></td><td :class="{ credit: r[1] < 0 }">{{ r[0] }}</td><td class="n">{{ r[1] > 0 ? plain(r[1]) : '' }}</td><td class="n">{{ r[1] < 0 ? plain(r[1]) : '' }}</td></tr></tbody></table></div></template>
       <div class="gridwrap" v-else><table class="grid read journal"><tbody v-for="j in d.posted"><tr class="first"><td>{{ day(j.date) }}</td><td colspan="3"><strong>{{ j.text || 'The difference' }}</strong></td></tr><tr v-for="r in j.rows"><td></td><td :class="{ credit: r[1] < 0 }">{{ r[0] }}</td><td class="n">{{ r[1] > 0 ? plain(r[1]) : '' }}</td><td class="n">{{ r[1] < 0 ? plain(r[1]) : '' }}</td></tr></tbody></table></div></aside></form>
+    <take-back v-if="taking" title="Take this out of the books?" :whys="whys.bill" button="Take it out" :wrong="taking.wrong" @go="takeOut" @back="taking = null">Everything it posted is reversed, with any cash payment.{{ d.out.later ? ' Its month is closed or a journal corrects it, so this counts from today.' : '' }}</take-back>
   </template>
 </main>
-<script src="lib/vue-3.5.13.js?v=f67b4124"></script>
-<script src="js/data.js?v=f67b4124"></script>
-<script src="js/engine.js?v=f67b4124"></script>
-<script src="js/invoicing.js?v=f67b4124"></script>
-<script src="js/deals.js?v=f67b4124"></script>
-<script src="js/api.js?v=f67b4124"></script>
-<script src="js/layout.js?v=f67b4124"></script>
-<script src="js/fix.js?v=f67b4124"></script>
+<script src="lib/vue-3.5.13.js?v=1a63b674"></script>
+<script src="js/data.js?v=1a63b674"></script>
+<script src="js/engine.js?v=1a63b674"></script>
+<script src="js/invoicing.js?v=1a63b674"></script>
+<script src="js/deals.js?v=1a63b674"></script>
+<script src="js/api.js?v=1a63b674"></script>
+<script src="js/layout.js?v=1a63b674"></script>
+<script src="js/papers.js?v=1a63b674"></script>
+<script src="js/fix.js?v=1a63b674"></script>
 </body>
 </html>

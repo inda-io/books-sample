@@ -9,7 +9,6 @@
     Freelancers: { rate: 10, year: r(50000) },
     Printing: { rate: 2, person: 1, once: r(30000), year: r(100000) }, // work done under a contract
   } }];
-  const NO_CREDIT = ['Staff food'];       // GST on these can't be claimed back
   const CASH = { pay: r(10000), take: r(200000) };
   // Every GST rate a company could need. Each company turns on its own; 0 is always there. A CA must check the list.
   const GST_RATES = [
@@ -59,7 +58,7 @@
   }
   const used = (s, prefix) => Math.max(0, ...s.entries.filter(e => (e.no || '').startsWith(prefix) && /^\d+$/.test(e.no.slice(prefix.length))).map(e => +e.no.slice(prefix.length)));
   function nextNumber(s) { return s.us.prefix + String(Math.max(1 + used(s, s.us.prefix), s.us.next || 1)).padStart(3, '0'); }
-  function nextNote(s) { return 'CN-' + String(1 + Math.max(0, ...s.entries.flatMap(e => e.adj.map(a => +(/^CN-(\d+)$/.exec(a.no) || [0, 0])[1])))).padStart(3, '0'); }
+  function nextNote(s) { return 'CN-' + String(1 + Math.max(s.notes || 0, ...s.entries.flatMap(e => e.adj.map(a => +(/^CN-(\d+)$/.exec(a.no) || [0, 0])[1])))).padStart(3, '0'); }
   // Numbers run in date order, so a new invoice can't be dated before the last one sent.
   const earliest = s => s.entries.reduce((d, e) => e.no && e.date > d ? e.date : d, s.start);
   function invoice(s, d) {
@@ -92,7 +91,7 @@
     const set = TDS.filter(t => t.from <= date).pop(), rule = set && set.on[what];
     if (!rule || !base) return null;
     const rate = rule.person && isPerson(person) ? rule.person : rule.rate, span = rule.month ? B.period(date.slice(0, 7)) : year(date), limit = rule.month || rule.year, when = rule.month ? 'this month' : 'this year';
-    const before = s.entries.filter(e => e.kind === 'spend' && e.id !== id && e.what === what && sameWho(s, e.who, who) && e.date >= span.from && e.date <= date);
+    const before = s.entries.filter(e => e.kind === 'spend' && !e.gone && e.id !== id && e.what === what && sameWho(s, e.who, who) && e.date >= span.from && e.date <= date);
     const billed = B.sum(before, e => e.base), kept = B.sum(before, e => B.sum(e.adj.filter(a => a.type === 'tds'), a => a.amt)), near = n => Math.round(n / 100) * 100; // whole rupees
     const over = billed + base > limit, crossing = over && billed <= limit, once = rule.once && base > rule.once;
     if (!over && !once) return { rate, amt: 0, why: `No TDS yet. ${rs(billed + base)} billed ${when}, and it starts above ${rs(limit)}.` };
@@ -104,8 +103,8 @@
   function bill(s, d) {
     const p = d.person || {}, gst = gstNumber(p.gstin), who = (d.who || '').trim(), wrong = [], own = d.entry && B.entry(s, d.entry);
     const items = d.parts.map(x => { const total = paise(x.total), g = 2 * Math.round(total * +x.rate / (100 + +x.rate) / 2); return { rate: +x.rate, amt: total - g, gst: g }; }), real = items.filter(i => i.amt > 0);
-    const base = B.sum(real, i => i.amt), gstAmt = B.sum(real, i => i.gst), total = base + gstAmt, inter = !!gst.state && gst.state !== s.us.state, paid = own ? B.paidOf(own) : 0;
-    const blocked = NO_CREDIT.includes(d.what), ref = plain(d.ref);
+    const base = B.sum(real, i => i.amt), gstAmt = B.sum(real, i => i.gst), total = base + gstAmt, inter = !!gst.state && gst.state !== s.us.state, paid = own ? B.paidOf(own) : 0, credited = own ? B.credited(own) : 0;
+    const blocked = B.NO_CREDIT.includes(d.what), ref = plain(d.ref);
     if (!who) wrong.push(['who', 'Say who the bill is from.']);
     if (!d.what) wrong.push(['what', 'Choose what it was for.']);
     if (gst.wrong) wrong.push(['gstin', gst.wrong]);
@@ -115,17 +114,18 @@
     if (gstAmt && !gst.value && !gst.wrong) wrong.push(['gstin', 'Add the supplier’s GST number from the bill. Only a registered supplier can charge GST.']);
     if (gstAmt && !ref) wrong.push(['ref', 'Add the bill number. You need it to claim the GST back.']);
     const off = offRate(s, real, own ? (own.items || [own]).map(i => i.rate) : []); if (off !== undefined) wrong.push(['total', offText(off)]); // a bill already here keeps its rate
-    const twin = ref && d.date && s.entries.find(e => e.kind === 'spend' && e !== own && sameWho(s, e.who, who) && plain(e.ref) === ref && year(e.date).key === year(d.date).key);
+    const twin = ref && d.date && s.entries.find(e => e.kind === 'spend' && !e.gone && e !== own && sameWho(s, e.who, who) && plain(e.ref) === ref && year(e.date).key === year(d.date).key);
     if (twin) wrong.push(['ref', `You already have bill ${twin.ref} from ${who}, for ${rs(B.totalOf(twin))}.`]);
     if (paid && total && total !== paid) wrong.push(['total', `You paid ${rs(paid)} for this, but the bill comes to ${rs(total)}. Check the total, or record it as a separate bill.`]);
+    if (credited && total && credited > total) wrong.push(['total', `Their credit notes already take ${rs(credited)} off this bill, so it can’t be less than that.`]);
     const rule = d.date ? tdsOn(s, { who, what: d.what, date: d.date, base, id: d.entry, person: p }) : null, tds = rule && rule.amt && d.keep && !paid ? rule.amt : 0;
     // Money already recorded without a bill: adding the bill again would count it twice.
-    const paidFor = own || !total ? [] : s.entries.filter(e => e.kind === 'spend' && !e.bill && B.paidOf(e) === total && (sameWho(s, e.who, who) || Math.abs(Date.parse(e.date) - Date.parse(d.date)) <= 7 * 864e5));
+    const paidFor = own || !total ? [] : s.entries.filter(e => e.kind === 'spend' && !e.gone && !e.bill && B.paidOf(e) === total && (sameWho(s, e.who, who) || Math.abs(Date.parse(e.date) - Date.parse(d.date)) <= 7 * 864e5));
     // A bill that turns up after its month was closed keeps its own date, but counts from today.
     const counts = !d.date ? s.today : own && B.isClosed(s, own.date) ? own.date : !B.isClosed(s, d.date) ? d.date : own ? own.date : s.today;
     if (rule && counts !== d.date) rule.due = tdsDue(counts.slice(0, 7));
-    return { counts, late: !own && counts !== d.date ? B.monthName(d.date.slice(0, 7)) : '', items: real, base, gst: gstAmt, total, inter, paid, taxes: taxRows(real, inter), wrong, rule, tds, pay: total - tds - paid, blocked, claim: !!gstAmt && d.claim && !blocked, noPan: !!(rule && rule.amt && !gst.value && !p.pan), due: d.due || (d.date ? addDays(d.date, (s.contacts[who] || {}).terms ?? 15) : ''), paidFor,
-      cash: d.cash && total - tds > CASH.pay ? `Paying more than ${rs(CASH.pay)} in cash can mean the cost doesn’t count for income tax. A bank payment is safer.` : '' };
+    return { counts, late: !own && counts !== d.date ? B.monthName(d.date.slice(0, 7)) : '', items: real, base, gst: gstAmt, total, inter, paid, taxes: taxRows(real, inter), wrong, rule, tds, credited, pay: Math.max(0, total - tds - paid - credited), blocked, claim: !!gstAmt && d.claim && !blocked, noPan: !!(rule && rule.amt && !gst.value && !p.pan), due: d.due || (d.date ? addDays(d.date, (s.contacts[who] || {}).terms ?? 15) : ''), paidFor,
+      cash: d.cash && total - tds - credited > CASH.pay ? `Paying more than ${rs(CASH.pay)} in cash can mean the cost doesn’t count for income tax. A bank payment is safer.` : '' };
   }
   /* ---- settings ---- */
   const isIfsc = t => /^[A-Z]{4}0[A-Z0-9]{6}$/.test(t);
@@ -140,5 +140,5 @@
     else if ((prefix + String(next).padStart(3, '0')).length > 16) wrong.push(['prefix', 'An invoice number can have at most 16 characters.']);
     return { wrong, prefix, next, state: n.state || '', sample: prefix + String(next || 1).padStart(3, '0') };
   }
-  g.Invoicing = { isIfsc, company, used, STATES, GST_RATES, ratesOn, NO_CREDIT, CASH, addDays, paise, same, long, year, checkLetter, gstNumber, words, taxRows, nextNumber, nextNote, invoice, bill, tdsOn, tdsDue };
+  g.Invoicing = { isIfsc, company, used, STATES, GST_RATES, ratesOn, CASH, addDays, paise, same, long, year, checkLetter, gstNumber, words, taxRows, nextNumber, nextNote, invoice, bill, tdsOn, tdsDue };
 })(globalThis);

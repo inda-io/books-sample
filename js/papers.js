@@ -119,6 +119,14 @@
         <span v-if="f.own !== false && !f.sent"><label class="check" v-if="sends"><input type="checkbox" :checked="f.share" @change="$emit('share', f, $event.target.checked)"> Send it along</label><button type="button" class="quiet" :aria-label="'Remove ' + f.name" @click="$emit('remove', f)">Remove</button></span></li></ul>
       <input type="file" id="attach" class="hide" multiple @change="pick"><label for="attach" class="second">Attach a document</label></section>`,
   };
+  /* Taking back a payment, a credit note or a bill. Always asks why. */
+  const TakeBack = {
+    props: ['title', 'whys', 'button', 'wrong'], emits: ['go', 'back'], data() { return { why: this.whys[0] }; },
+    template: `<form class="ask-box" @submit.prevent="$emit('go', why)"><p><strong>{{ title }}</strong></p><p><slot></slot></p>
+      <div class="fields"><label>Why<select v-model="why"><option v-for="w in whys">{{ w }}</option></select></label></div>
+      <p class="trouble" role="alert" v-if="wrong">{{ wrong }}</p><div class="acts"><button class="main">{{ button }}</button><button type="button" class="quiet" @click="$emit('back')">Back</button></div></form>`,
+  };
+  const WHYS = { cash: ['It wasn’t paid', 'Wrong amount', 'Added twice'], note: ['Wrong amount', 'It was for another bill', 'Added twice'], bill: ['Added twice', 'It isn’t our bill', 'Wrong details'] };
   /* Attachments of something not sent or saved yet live on the draft itself */
   const draftFiles = {
     // One save at a time, so two quick changes never make two drafts.
@@ -127,5 +135,5 @@
     dropFile(f) { this.d.files = this.d.files.filter(x => x.id !== f.id); if (this.keep) this.keep(); },
     shareFile(f, on) { this.d.files.find(x => x.id === f.id).share = on; if (this.keep) this.keep(); },
   };
-  g.Papers = { TEMPLATES, draftFiles, parts: { Paper, Writer, Sender, Outputs, Trail, Files } };
+  g.Papers = { TEMPLATES, WHYS, draftFiles, parts: { TakeBack, Paper, Writer, Sender, Outputs, Trail, Files } };
 })(window);

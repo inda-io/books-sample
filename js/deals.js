@@ -22,12 +22,12 @@
     const taxes = q.state || !q.taxes.length ? q.taxes : I.taxRows(q.real, true).map(t => ({ ...t, name: t.name.replace('IGST', 'GST') }));
     return { ...q, wrong, taxes, expect: null, no: same ? latest(own).no : nextNo(s, d.stage), rev: same ? latest(own).rev + 1 : 1, until: d.stage === 'quote' && d.date ? I.addDays(d.date, +d.valid || 15) : '', first: '' };
   }
-  const cancelled = e => B.sum(e.adj.filter(a => a.type === 'credit'), a => a.amt) >= B.totalOf(e);
+  const cancelled = e => !!e.gone || B.credited(e) >= B.totalOf(e);
   const made = (s, d, but) => s.entries.filter(e => e.deal === d.id && e.id !== but && !cancelled(e)); // a cancelled invoice gives its share back
   /* What is still to be invoiced, line by line; or still to be billed, as an amount. */
   function left(s, d, but) {
     const x = latest(d), from = made(s, d, but);
-    if (d.side === 'buy') { const total = Math.max(0, x.total - B.sum(from, e => B.totalOf(e) - B.sum(e.adj.filter(a => a.type === 'credit'), a => a.amt))); return { total, share: x.total ? total / x.total : 0 }; }
+    if (d.side === 'buy') { const total = Math.max(0, x.total - B.sum(from, e => B.totalOf(e) - B.credited(e))); return { total, share: x.total ? total / x.total : 0 }; }
     const lines = x.items.map((i, of) => ({ of, qty: Math.max(0, tidy(i.qty - B.sum(from.flatMap(e => e.items || []).filter(y => y.of === of), y => y.qty))) }));
     return { lines, total: Math.round(B.sum(lines, l => { const i = x.items[l.of]; return (i.amt + i.gst) * l.qty / i.qty; })) };
   }

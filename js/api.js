@@ -54,16 +54,16 @@
     return q;
   }
   function row(l) {
-    const r = { id: l.id, acct: l.acct, account: name(l.acct), date: l.date, text: l.text, amt: l.amt, open: B.open(l), closed: B.isClosed(s, l.date) ? B.monthName(l.date.slice(0, 7)) : '' };
+    const r = { files: filesOf(holder(l.id)), id: l.id, acct: l.acct, account: name(l.acct), date: l.date, text: l.text, amt: l.amt, open: B.open(l), closed: B.isClosed(s, l.date) ? B.monthName(l.date.slice(0, 7)) : '' };
     if (r.open) return { ...r, q: question(l) };
     const es = l.links.map(k => B.entry(s, k.id)), notes = es.flatMap(e => e.adj.filter(a => a.line === l.id).map(a => `${a.label} ${rs(abs(a.amt))}`));
     es.forEach(e => { if (e.kind !== 'move' && B.balance(e) > 0) notes.push(`${rs(B.balance(e))} still due`); if (e.kind === 'spend' && !e.bill) notes.push('Bill missing'); if (B.transfer(e) && B.balance(e)) notes.push('Other side not seen yet'); });
     return { ...r, books: es.map(label).join(' and '), who: es[0].kind === 'move' ? '' : es[0].who, notes, entries: es.map(e => e.id) };
   }
   function view(e) {
-    const tds = (s.contacts[B.person(s, e.who)] || {}).tds, off = B.sum(e.adj.filter(a => a.type === 'credit'), a => a.amt), bal = B.balance(e), move = e.kind === 'move';
+    const tds = (s.contacts[B.person(s, e.who)] || {}).tds, off = B.credited(e), bal = B.balance(e), move = e.kind === 'move';
     return { ...copy(e), closed: B.own(s, e).some(j => B.isClosed(s, j.date)), label: label(e), accts: [...new Set(B.transfer(e) ? [e.from, e.to] : e.paid.map(p => p.acct))], where: B.transfer(e) ? '' : [...new Set(e.paid.map(p => short(p.acct)))].join(', '), gst: B.gstOf(e), total: B.totalOf(e), less: B.adjOf(e), paidSum: B.paidOf(e), balance: bal, inter: !!e.inter,
-      locked: !!(e.no || e.items || e.paid.length || e.adj.length || move), expect: !move && e.kind === 'earn' && tds && !e.paid.length ? { rate: tds, amt: bal - Math.round(e.base * (1 - off / B.totalOf(e)) * tds / 100) } : null };
+      locked: !!(e.gone || e.no || e.items || e.paid.length || e.adj.length || move), expect: !move && e.kind === 'earn' && tds && !B.paidOf(e) ? { rate: tds, amt: bal - Math.round(e.base * (1 - off / B.totalOf(e)) * tds / 100) } : null };
   }
   /* ---- invoices and bills ---- */
   const I = g.Invoicing, invoiceLike = e => e.kind === 'earn' && !!e.no, billLike = e => e.kind === 'spend' && e.what !== 'Salaries' && (e.bill || !B.paidOf(e));
@@ -75,14 +75,15 @@
     return by;
   }
   function paper(e, bank = seen()) {
-    const v = view(e), due = dueOn(e), late = Math.round((Date.parse(s.today) - Date.parse(due)) / 864e5), c = s.contacts[e.who] || {}, credited = B.sum(e.adj.filter(a => a.type === 'credit'), a => a.amt);
+    const v = view(e), due = dueOn(e), late = Math.round((Date.parse(s.today) - Date.parse(due)) / 864e5), c = s.contacts[e.who] || {}, credited = B.credited(e), can = B.removable(s, e);
     const items = e.items && e.kind === 'earn' ? e.items : [{ what: e.what, code: '', qty: 1, price: e.base, rate: e.rate, amt: e.base, gst: B.gstOf(e) }];
-    const at = bank[e.id], state = !v.balance ? (credited === v.total ? 'cancelled' : 'settled') : v.balance < 0 ? (B.over(e).refund ? 'back' : 'advance') : at ? 'seen' : late > 0 ? 'late' : 'due';
-    return { ...v, audited: B.isAudited(s, e.date), over: B.over(e), now: B.person(s, e.who) === e.who ? '' : B.person(s, e.who), room: v.total - credited, counts: e.date, date: e.billDate || e.date, due, late, state, at: at || null, credited, files: filesOf(e), trail: e.deal ? trail(D.deal(s, e.deal)) : null, items: copy(items), taxes: I.taxRows(e.items || items, e.inter), words: I.words(v.total), buyer: copy(e.buyer || { name: e.who, ...c }), seller: copy(e.seller || B.seller(s)), adj: copy(e.adj), stateName: I.STATES[(e.buyer || c).state || ((e.buyer || c).gstin || '').slice(0, 2)] || '' };
+    const at = bank[e.id], state = e.gone ? 'gone' : !v.balance ? (credited === v.total ? 'cancelled' : 'settled') : v.balance < 0 ? (B.over(e).refund ? 'back' : 'advance') : at ? 'seen' : late > 0 ? 'late' : 'due';
+    return { ...v, audited: B.isAudited(s, e.date), out: can, over: B.over(e), now: B.person(s, e.who) === e.who ? '' : B.person(s, e.who), room: e.gone ? 0 : v.total - credited, counts: e.date, date: e.billDate || e.date, due, late, state, at: at || null, credited, files: filesOf(e), trail: e.deal ? trail(D.deal(s, e.deal)) : null, items: copy(items), taxes: I.taxRows(e.items || items, e.inter), words: I.words(v.total), buyer: copy(e.buyer || { name: e.who, ...c }), seller: copy(e.seller || B.seller(s)), adj: e.adj.map((a, i) => ({ ...a, can: e.kind === 'spend' && a.type === 'credit' && !a.line && !a.back && !a.undoes && !e.gone && !B.isAudited(s, a.date) ? i : null })), paid: e.paid.map((p, i) => ({ ...p, can: p.acct === 'cash' && !p.back && !p.undoes && !e.gone && !B.isAudited(s, p.date) ? i : null })), stateName: I.STATES[(e.buyer || c).state || ((e.buyer || c).gstin || '').slice(0, 2)] || '' };
   }
   /* Customers and suppliers: everyone in the book, and anyone added in Settings */
   /* ---- before the invoice or bill ---- */
-  const filesOf = x => copy([...(x.docs ? [] : (x.deal ? D.deal(s, x.deal).files.map(f => ({ ...f, own: false })) : [])), ...(x.files || []).map(f => ({ ...f, own: !f.sent && !(x.adj && B.own(s, x).some(j => B.isClosed(s, j.date))) }))]);
+  const holder = id => { const l = line(id); return D.deal(s, id) || B.entry(s, id) || (l && !B.open(l) ? B.entry(s, l.links[0].id) : l); }; // a statement line holds its own until it has an entry
+  const filesOf = x => copy([...(x.docs || !x.deal ? [] : (x.deal ? D.deal(s, x.deal).files.map(f => ({ ...f, own: false })) : [])), ...(x.files || []).map(f => ({ ...f, own: !f.sent && !(x.adj && B.own(s, x).some(j => B.isClosed(s, j.date))) }))]);
   const trail = d => D.PATH[d.side].map(k => { const n = d.docs.map(x => x.stage).lastIndexOf(k); return { stage: k, name: D.STAGES[k].name, no: n < 0 ? '' : d.docs[n].no, doc: n, made: ['invoice', 'bill'].includes(k) ? s.entries.filter(e => e.deal === d.id).map(e => ({ id: e.id, no: e.no || e.ref || 'Bill' })) : [] }; });
   function dealRow(d) {
     const x = D.latest(d), state = D.state(s, d), rest = D.left(s, d).total, buy = d.side === 'buy', word = buy ? 'bill' : 'invoice';
@@ -211,6 +212,7 @@
       const e = B.entry(s, id), was = e[field], posted = B.own(s, e), show = v => field === 'base' ? rs(v) : field === 'rate' ? v + '%' : field === 'bill' ? (v ? 'received' : 'missing') : v || 'empty';
       if (was === value) return done(view(e));
       e[field] = value; if (field === 'what') delete e.head;
+      if (e.kind === 'spend' && B.NO_CREDIT.includes(e.what)) e.noitc = !!B.gstOf(e);
       if (field === 'who') e.inter = !!(s.contacts[value] || {}).inter;
       const now = B.own(s, e), facts = j => j && JSON.stringify([j.date, j.rows]);
       s.undone.push(...posted.filter((j, i) => facts(j) !== facts(now[i])).map(j => ({ ref: id, ...j })));
@@ -273,16 +275,19 @@
     },
     /* Yours to a customer gets the next number. A supplier's carries the number printed on it. Always dated today, so a closed year is never touched. */
     credit(id, amt, why, theirs) {
-      const e = B.entry(s, id), mine = e.kind === 'earn', no = mine ? I.nextNote(s) : (theirs || '').trim(), left = B.totalOf(e) - B.sum(e.adj.filter(a => a.type === 'credit'), a => a.amt);
+      const e = B.entry(s, id), mine = e.kind === 'earn', no = mine ? I.nextNote(s) : (theirs || '').trim(), left = e.gone ? 0 : B.totalOf(e) - B.credited(e);
       if (!mine && !no) return done({ wrong: 'Add the number printed on their credit note.' });
       // Like bill numbers, a supplier may start their numbers again each year.
-      if (!mine && s.entries.some(x => x.kind === 'spend' && B.person(s, x.who) === B.person(s, e.who) && x.adj.some(a => a.type === 'credit' && I.same(a.no, no) && I.year(a.date).key === I.year(s.today).key))) return done({ wrong: `You already have credit note ${no} from ${e.who} this year.` });
+      if (!mine && s.entries.some(x => x.kind === 'spend' && B.person(s, x.who) === B.person(s, e.who) && x.adj.some(a => a.type === 'credit' && I.same(a.no, no) && I.year(a.date).key === I.year(s.today).key && !a.back && !a.undoes))) return done({ wrong: `You already have credit note ${no} from ${e.who} this year.` });
       if (!(amt > 0) || amt > left) return done({ wrong: `Enter an amount up to ${rs(left)}.` });
       e.adj.push({ type: 'credit', no, amt, label: `Credit note ${no}`, why, date: s.today });
       B.stamp(s, `Credit note ${no} for ${rs(amt)} ${mine ? `on ${e.no}` : `from ${e.who}`}: ${why}`);
       return done({ no, back: Math.max(0, -B.balance(e)) });
     },
     payCash(id) { const e = B.entry(s, id), amt = B.balance(e); e.paid.push({ acct: 'cash', amt, date: s.today }); B.stamp(s, `${(e.kind === 'earn') === (amt > 0) ? 'Received' : 'Paid'} ${rs(abs(amt))} in cash for ${e.no || e.who}`); return done(paper(e)); },
+    undoCash: (id, i, why) => done(B.undoCash(s, id, i, why)),
+    undoNote: (id, i, why) => done(B.undoNote(s, id, i, why)),
+    remove: (id, why) => done(B.remove(s, id, why)),
     cashNote: amt => amt >= I.CASH.take ? `The law doesn’t allow taking ${rs(I.CASH.take)} or more in cash. Ask for a bank payment.` : '',
     /* ---- quotes, proformas, sales orders and purchase orders ---- */
     stages: () => D.STAGES,
@@ -320,13 +325,13 @@
     },
     /* ---- attachments: any number, on a draft, a stage, an invoice or a bill. They are only for you unless marked to go along. ---- */
     newFiles(list, at) { return done(list.map(name => ({ id: 'F' + (s.fileNo = (s.fileNo || 0) + 1), name, at: at || '', on: s.today, share: false, sent: '' }))); },
-    attach(id, list) { const x = D.deal(s, id) || B.entry(s, id), at = x.docs ? D.latest(x).no : x.no || ''; (x.files ||= []).push(...list.map(name => ({ id: 'F' + (s.fileNo = (s.fileNo || 0) + 1), name, at, on: s.today, share: false, sent: '' }))); B.stamp(s, `Attached ${list.join(', ')} to ${at || x.who}`); return done(filesOf(x)); },
-    detach(id, f) { const x = D.deal(s, id) || B.entry(s, id), it = filesOf(x).find(y => y.id === f); if (!it || !it.own) return done(filesOf(x)); x.files = x.files.filter(y => y.id !== f); B.stamp(s, `Removed the attachment ${it.name}`); return done(filesOf(x)); },
+    attach(id, list) { const x = holder(id), at = x.docs ? D.latest(x).no : x.no || ''; (x.files ||= []).push(...list.map(name => ({ id: 'F' + (s.fileNo = (s.fileNo || 0) + 1), name, at, on: s.today, share: false, sent: '' }))); B.stamp(s, `Attached ${list.join(', ')} to ${at || x.who || x.what || x.text}`); return done(filesOf(x)); },
+    detach(id, f) { const x = holder(id), it = filesOf(x).find(y => y.id === f); if (!it || !it.own) return done(filesOf(x)); x.files = x.files.filter(y => y.id !== f); B.stamp(s, `Removed the attachment ${it.name}`); return done(filesOf(x)); },
     share(id, f, on) { const x = D.deal(s, id) || B.entry(s, id), it = (x.files || []).find(y => y.id === f); if (it && !it.sent) it.share = on; return done(filesOf(x)); },
     /* ---- bills ---- */
     bills(key) {
       const p = B.period(key), bank = seen(), all = s.entries.filter(billLike).map(e => paper(e, bank)).sort((a, b) => a.date < b.date ? 1 : -1), unpaid = all.filter(e => e.balance).sort((a, b) => a.due < b.due ? -1 : 1);
-      return done({ unpaid, rows: all.filter(e => within(e.date, p)), deals: dealRows('buy'), drafts: s.drafts.filter(d => d.stage === 'purchase').map(draftRow), missing: s.entries.filter(e => e.kind === 'spend' && !e.bill).map(view).reverse(),
+      return done({ unpaid, rows: all.filter(e => within(e.date, p)), deals: dealRows('buy'), drafts: s.drafts.filter(d => d.stage === 'purchase').map(draftRow), missing: s.entries.filter(e => e.kind === 'spend' && !e.bill && !e.gone).map(view).reverse(),
         sums: { due: B.sum(unpaid, e => Math.max(e.balance, 0)), back: B.sum(unpaid, e => e.over.refund), advance: B.sum(unpaid, e => e.over.advance), late: B.sum(unpaid.filter(e => e.state === 'late'), e => e.balance), seen: unpaid.filter(e => e.state === 'seen').length } });
     },
     billForm(id, deal) {
@@ -350,7 +355,7 @@
       e.adj = q.paid ? [] : e.adj.filter(a => a.type !== 'tds');
       if (q.tds) e.adj.push({ type: 'tds', rate: q.rule.rate, amt: q.tds, label: `TDS ${q.rule.rate}%`, why: q.rule.why, date: q.counts });
       if (q.late) B.stamp(s, `The bill from ${who} is dated ${long(d.date)}, in a closed month, so it counts from ${long(q.counts)}`);
-      if (d.cash && !q.paid) e.paid.push({ acct: 'cash', amt: q.pay, date: s.today });
+      if (d.cash && !q.paid && q.pay) e.paid.push({ acct: 'cash', amt: q.pay, date: s.today });
       if (old) B.stamp(s, had ? `Changed the bill from ${who}: ${rs(was)} to ${rs(q.total)}` : `Added the missing bill from ${who}, ${rs(q.total)}`);
       if (q.tds) B.stamp(s, `Kept back ${rs(q.tds)} TDS from ${who}`);
       return done({ id: e.id });
@@ -363,12 +368,12 @@
         const due = day => { const d = day === '07' ? Invoicing.tdsDue(m) : `${next}-${day}`; return `${d < s.today ? 'Was due' : 'Due'} ${long(d)}`; };
         const collected = -gst(m, 'collected'), purchases = gst(m, 'on purchases');
         months.push({ key: m, label: B.monthName(m), over: m < s.today.slice(0, 7), collected, purchases, gst: collected - purchases, gstDue: paid('GST paid') || due('20'), gstPaid: !!paid('GST paid'), gstBy: `${next}-20`, tdsBy: Invoicing.tdsDue(m),
-          tds: B.sum(s.entries.filter(e => e.kind === 'spend'), e => B.sum(e.adj.filter(a => a.type === 'tds' && a.date.startsWith(m)), a => a.amt)), tdsDue: paid('TDS paid') || due('07'), tdsPaid: !!paid('TDS paid'), check: `Checked against suppliers’ returns on ${long(next + '-14')}`,
+          tds: B.sum(s.entries.filter(e => e.kind === 'spend'), e => B.sum(e.adj.filter(a => a.type === 'tds' && a.date.startsWith(m)), a => a.amt) - (e.gone && e.gone.on.startsWith(m) ? B.sum(e.adj.filter(a => a.type === 'tds'), a => a.amt) : 0)), tdsDue: paid('TDS paid') || due('07'), tdsPaid: !!paid('TDS paid'), check: `Checked against suppliers’ returns on ${long(next + '-14')}`,
           openLines: s.lines.filter(l => B.open(l) && l.date.startsWith(m)).length });
       }
       s.entries.filter(e => e.kind === 'earn').forEach(e => e.adj.filter(a => a.type === 'tds' && a.date <= p.to).forEach(a => { const p = B.person(s, e.who), w = by[p] = by[p] || { who: p, amt: 0 }; w.amt += a.amt; }));
       Object.values(by).forEach(w => { w.seen = Math.min(w.amt, B.sum(Object.keys(s.reported).filter(n => B.person(s, n) === w.who), n => s.reported[n])); });
-      return done({ label: p.label, months, tds: Object.values(by).sort((a, c) => (c.amt - c.seen) - (a.amt - a.seen)), missing: s.entries.filter(e => e.kind === 'spend' && !e.bill && within(e.date, p)).map(view) });
+      return done({ label: p.label, months, tds: Object.values(by).sort((a, c) => (c.amt - c.seen) - (a.amt - a.seen)), missing: s.entries.filter(e => e.kind === 'spend' && !e.bill && !e.gone && within(e.date, p)).map(view) });
     },
     /* Tax that is late or due within a week. A challan already on a statement counts as paid. */
     async dues() {
@@ -495,7 +500,7 @@
     },
     fixForm(id) {
       const e = B.entry(s, id); if (!e) return done(null);
-      return done({ e: view(e), can: B.fixable(s, e), now: B.nowOf(e), chart: B.chart(s).filter(c => !B.GST_HEADS.includes(c.name) && c.name !== 'GST due'), kinds: B.KINDS, rates: I.ratesOn(s), month: B.monthName((B.own(s, e)[0] || e).date.slice(0, 7)), today: s.today,
+      return done({ e: view(e), can: B.fixable(s, e), out: B.removable(s, e), blocked: B.NO_CREDIT, now: B.nowOf(e), chart: B.chart(s).filter(c => !B.GST_HEADS.includes(c.name) && c.name !== 'GST due'), kinds: B.KINDS, rates: I.ratesOn(s), month: B.monthName((B.own(s, e)[0] || e).date.slice(0, 7)), today: s.today,
         posted: B.journal(s).filter(j => j.ref === id || s.journals.some(x => x.id === j.ref && x.fixes === id)) });
     },
     fixPreview: (id, want) => done(B.fix(copy(s), id, want, '')),
@@ -520,7 +525,7 @@
 
   /* A closed month never changes, whichever screen asks. The database does this in the real app: here every action that writes
      is tried, and taken back if a closed month would come out different. */
-  const writes = ['cashFix', 'accept', 'undo', 'matchTo', 'transferFromLine', 'addFromLine', 'addAccount', 'addStatement', 'removeStatement', 'add', 'change', 'send', 'credit', 'payCash', 'saveBill', 'saveCompany', 'saveMoney', 'closeMoney', 'savePerson', 'postJournal', 'reverseJournal', 'fix'];
+  const writes = ['cashFix', 'accept', 'undo', 'matchTo', 'transferFromLine', 'addFromLine', 'addAccount', 'addStatement', 'removeStatement', 'add', 'change', 'send', 'credit', 'undoCash', 'undoNote', 'remove', 'payCash', 'saveBill', 'saveCompany', 'saveMoney', 'closeMoney', 'savePerson', 'postJournal', 'reverseJournal', 'fix'];
   // An entry a journal has corrected stays as it is, or the correction would no longer fit it.
   const corrected = () => Object.fromEntries(s.journals.filter(j => j.fixes).map(j => { const e = B.entry(s, j.fixes), first = e && B.own(s, e)[0]; return [j.id, first ? JSON.stringify([first.date, first.rows]) : 'gone']; }));
   for (const w of writes) {

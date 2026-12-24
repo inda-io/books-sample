@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
-  <link rel="stylesheet" href="css/books.css?v=f67b4124">
+  <link rel="stylesheet" href="css/books.css?v=1a63b674">
 </head>
 <body>
 <main id="app" v-cloak>
@@ -48,6 +48,9 @@
         <span class="half" v-if="r.open"><span class="text" v-if="r.q.kind !== 'unknown'">{{ r.q.books }}<small v-if="r.q.who">{{ r.q.who }}</small></span><span class="text ask" v-else>{{ r.q.deal ? r.q.deal.no + ', no ' + (r.amt > 0 ? 'invoice' : 'bill') + ' yet' : 'What was this?' }}</span><b v-if="r.q.gap" class="gap">{{ money(Math.abs(r.q.gap)) }} {{ r.q.gap > 0 ? 'gap' : 'extra' }}</b></span>
         <span class="half" v-else><span class="text">{{ r.books }}<small>{{ [r.who, ...r.notes].filter(Boolean).join(', ') }}</small></span><b class="ok">Matched</b></span>
       </button>
+      <button v-if="r.files.length" type="button" class="clip has" :aria-expanded="clip === r.id" :aria-label="r.files.length + (r.files.length === 1 ? ' attachment' : ' attachments')" :title="r.files.map(f => f.name).join(', ')" @click="clip = clip === r.id ? null : r.id"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8.3-8.3a3.1 3.1 0 0 1 4.4 4.4l-8.2 8.2a1.5 1.5 0 0 1-2.2-2.2l7.4-7.3"/></svg><b>{{ r.files.length }}</b></button>
+      <label v-else class="clip" title="Attach a document"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8.3-8.3a3.1 3.1 0 0 1 4.4 4.4l-8.2 8.2a1.5 1.5 0 0 1-2.2-2.2l7.4-7.3"/></svg><input type="file" multiple :aria-label="'Attach a document to ' + r.text" @change="pin(r, $event)"></label>
+      <div class="fix" v-if="clip === r.id && r.files.length"><files :files="r.files" @add="n => attach(r, n)" @remove="f => detach(r, f)"></files></div>
 
       <div class="fix" v-if="at === r.id && r.open && closing !== r.id">
         <template v-if="!other">
@@ -137,13 +140,14 @@
   <invoice-sheet v-if="sheet" :id="sheet" @close="sheet = null"></invoice-sheet>
   </div>
 </main>
-<script src="lib/vue-3.5.13.js?v=f67b4124"></script>
-<script src="js/data.js?v=f67b4124"></script>
-<script src="js/engine.js?v=f67b4124"></script>
-<script src="js/invoicing.js?v=f67b4124"></script>
-<script src="js/deals.js?v=f67b4124"></script>
-<script src="js/api.js?v=f67b4124"></script>
-<script src="js/layout.js?v=f67b4124"></script>
-<script src="js/accounts.js?v=f67b4124"></script>
+<script src="lib/vue-3.5.13.js?v=1a63b674"></script>
+<script src="js/data.js?v=1a63b674"></script>
+<script src="js/engine.js?v=1a63b674"></script>
+<script src="js/invoicing.js?v=1a63b674"></script>
+<script src="js/deals.js?v=1a63b674"></script>
+<script src="js/api.js?v=1a63b674"></script>
+<script src="js/layout.js?v=1a63b674"></script>
+<script src="js/papers.js?v=1a63b674"></script>
+<script src="js/accounts.js?v=1a63b674"></script>
 </body>
 </html>

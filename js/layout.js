@@ -65,7 +65,7 @@
   g.ui.long = d => Invoicing.long(d);
   g.ui.longDay = d => new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   /* Where an invoice or bill stands, in a few words */
-  g.ui.status = e => e.state === 'cancelled' ? 'Cancelled' : e.state === 'settled' ? 'Paid' : e.state === 'back' ? (e.kind === 'earn' ? 'You owe them a refund' : 'They owe you a refund') : e.state === 'advance' ? (e.kind === 'earn' ? 'Paid, with an advance' : 'Paid, with extra') : e.state === 'seen' ? `${g.ui.money(e.at.amt)} ${e.kind === 'earn' ? 'came in' : 'went out'} on ${g.ui.day(e.at.date)}`
+  g.ui.status = e => e.state === 'gone' ? `Taken out on ${g.ui.day(e.gone.on)}` : e.state === 'cancelled' ? 'Cancelled' : e.state === 'settled' ? 'Paid' : e.state === 'back' ? (e.kind === 'earn' ? 'You owe them a refund' : 'They owe you a refund') : e.state === 'advance' ? (e.kind === 'earn' ? 'Paid, with an advance' : 'Paid, with extra') : e.state === 'seen' ? `${g.ui.money(e.at.amt)} ${e.kind === 'earn' ? 'came in' : 'went out'} on ${g.ui.day(e.at.date)}`
     : e.state === 'late' ? `${e.late} ${e.late === 1 ? 'day' : 'days'} late` : e.late === 0 ? 'Due today' : `Due ${g.ui.day(e.due)}`;
 
   /* The invoice or bill, opened over any page */

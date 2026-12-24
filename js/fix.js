@@ -1,5 +1,6 @@
 Vue.createApp({
-  data: () => ({ d: null, found: null, text: '', w: {}, reason: '', plan: null, wrong: [], said: '' }),
+  components: { TakeBack: Papers.parts.TakeBack },
+  data: () => ({ d: null, found: null, text: '', w: {}, reason: '', plan: null, wrong: [], said: '', taking: null, whys: Papers.WHYS }),
   async created() {
     const id = new URLSearchParams(location.search).get('id');
     if (id) { this.d = await api.fixForm(id); if (this.d) { this.w = { ...this.d.now }; return; } this.said = 'That entry is no longer in the books.'; }
@@ -13,6 +14,7 @@ Vue.createApp({
       const r = await api.fixPreview(this.d.e.id, this.w);
       this.plan = r.into ? r : null; this.wrong = r.wrong.filter(x => x[0] !== 'why' && !/^Nothing/.test(x[1]));
     },
+    async takeOut(why) { const r = await api.remove(this.d.e.id, why); if (r.wrong) { this.taking.wrong = r.wrong; return; } this.said = r.stays ? 'Taken out from today. The entry stays on record.' : 'Taken out. It’s kept in the change log.'; this.d = this.plan = this.taking = null; history.replaceState(null, '', 'fix.html'); await this.look(); scrollTo(0, 0); },
     async save() {
       const r = await api.fix(this.d.e.id, this.w, this.reason);
       this.wrong = r.wrong || []; if (r.wrong) return;

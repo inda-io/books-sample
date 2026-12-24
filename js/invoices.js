@@ -2,7 +2,7 @@ const ask = new URLSearchParams(location.search);
 Vue.createApp({
   components: Papers.parts,
   data: () => ({ step: '', key: when.key, all: null, show: 'unpaid', said: '', us: api.us(), names: api.states(), lists: { customers: [], things: [], rates: [] },
-    finished: false, d: null, q: null, tried: false, sending: false, message: '', e: null, mode: '', less: {}, cashNote: '' }),
+    finished: false, d: null, q: null, tried: false, sending: false, message: '', e: null, mode: '', taking: null, whys: Papers.WHYS, less: {}, cashNote: '' }),
   computed: {
     label() { return Books.period(this.key).label; },
     openDeals() { return this.all.deals.filter(r => !r.over).length; },
@@ -52,6 +52,7 @@ Vue.createApp({
     async attach(n) { this.e.files = await api.attach(this.e.id, n); }, async detach(f) { this.e.files = await api.detach(this.e.id, f.id); }, async share(f, on) { this.e.files = await api.share(this.e.id, f.id, on); },
     async resend({ how }) { const late = this.e.state === 'late'; await api.resend(this.e.id, how); await this.refresh(late ? 'Reminder sent.' : 'Sent again.'); },
     async cash() { await api.payCash(this.e.id); await this.refresh('Added to your cash.'); },
+    async takeBack(why) { const r = await api.undoCash(this.e.id, this.taking.i, why); if (r.wrong) { this.taking.wrong = r.wrong; return; } await this.refresh('The cash payment is taken back.'); },
     startCredit() { this.less = { amt: this.e.balance > 0 ? ui.plain(this.e.balance) : '', why: 'Sent by mistake', wrong: '' }; this.mode = 'credit'; },
     async credit() { const r = await api.credit(this.e.id, ui.paise(this.less.amt), this.less.why); if (r.wrong) { this.less.wrong = r.wrong; return; } await this.refresh(`Credit note ${r.no} made. Its GST comes off this month’s.`); },
   },

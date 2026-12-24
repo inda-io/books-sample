@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
-  <link rel="stylesheet" href="css/books.css?v=f67b4124">
+  <link rel="stylesheet" href="css/books.css?v=1a63b674">
 </head>
 <body>
 <main id="app" v-cloak>
@@ -34,7 +34,7 @@
     <div class="desk">
       <form class="doc" @submit.prevent="save" aria-label="Bill">
         <div class="copy"><img v-if="shot && !pdf" :src="shot" alt="The bill you added"><iframe v-else-if="shot" :src="shot" title="The bill you added"></iframe>
-          <input type="file" id="file" class="hide" accept="image/*,application/pdf" @change="attach($event.target.files[0])"><label for="file" class="second">{{ d.file ? 'Change the photo or PDF' : 'Add a photo or PDF of the bill' }}</label> <small>{{ d.file || 'Keep it in view while you type.' }}</small></div>
+          <input type="file" id="file" class="hide" accept="image/*,application/pdf" @change="photo($event.target.files[0])"><label for="file" class="second">{{ d.file ? 'Change the photo or PDF' : 'Add a photo or PDF of the bill' }}</label> <small>{{ d.file || 'Keep it in view while you type.' }}</small></div>
         <div class="fields">
           <label :class="{ bad: bad('who') }">Who is it from?<input v-model="d.who" list="suppliers" @input="quote" @change="pickPerson"></label>
           <label :class="{ bad: bad('what') }">What for?<select v-model="d.what" @change="pickWhat"><option value="" disabled>Choose</option><option v-for="c in lists.cats">{{ c }}</option></select></label>
@@ -62,6 +62,7 @@
         <p class="note" v-if="q.late">{{ q.late }} is closed, so this bill counts from {{ long(q.counts) }}. It keeps its own date.</p>
         <template v-if="q.total">
           <h2>{{ q.paid ? 'Already paid' : 'Pay ' + money(q.pay) }}</h2>
+          <p v-if="q.credited">After {{ money(q.credited) }} of their credit notes.</p>
           <p v-if="!q.paid && q.due">By {{ long(q.due) }}</p>
           <template v-if="q.rule && !q.paid">
             <template v-if="q.rule.amt"><label class="check"><input type="checkbox" v-model="d.keep" @change="quote"> Keep back {{ money(q.rule.amt) }} as TDS</label>
@@ -72,7 +73,7 @@
           <p class="trouble" v-if="q.rule && q.rule.missed">Earlier bills from {{ d.who }} may have needed {{ money(q.rule.missed) }} more TDS. Show this to your accountant.</p>
           <template v-if="q.gst"><p v-if="q.blocked">The {{ money(q.gst) }} GST can’t be claimed back on {{ d.what.toLowerCase() }}, so it counts as part of the cost.</p>
             <template v-else><label class="check"><input type="checkbox" v-model="d.claim" @change="quote"> Claim back {{ money(q.gst) }} GST</label><p>{{ d.claim ? 'It comes off the GST you pay, once the supplier reports this bill.' : 'It counts as part of the cost.' }}</p></template></template>
-          <label class="check" v-if="!q.paid"><input type="checkbox" v-model="d.cash" @change="quote"> I paid it in cash today</label>
+          <label class="check" v-if="!q.paid && q.pay"><input type="checkbox" v-model="d.cash" @change="quote"> I paid it in cash today</label>
           <p class="trouble" v-if="q.cash">{{ q.cash }}</p>
         </template>
         <p v-else>Type the total from the bill. GST and TDS are worked out here.</p>
@@ -93,21 +94,24 @@
       <article class="doc">
         <dl class="facts wide"><div><dt>What for</dt><dd>{{ e.what }}</dd></div><div><dt>Bill number</dt><dd>{{ e.ref || 'Not recorded' }}</dd></div><div><dt>Bill date</dt><dd>{{ longDay(e.date) }}<template v-if="e.counts !== e.date">, counted from {{ longDay(e.counts) }}</template></dd></div><div><dt>Pay by</dt><dd>{{ longDay(e.due) }}</dd></div><div v-if="e.file"><dt>Photo or PDF</dt><dd>{{ e.file }}</dd></div></dl>
         <dl class="sums"><div><dt>Before GST</dt><dd>{{ money(e.base) }}</dd></div><div v-for="t in e.taxes"><dt>{{ t.name }}</dt><dd>{{ money(t.amt) }}</dd></div><div class="total"><dt>Total</dt><dd>{{ money(e.total) }}</dd></div></dl>
-        <p class="hint" v-if="e.gst">{{ e.noitc ? 'The GST isn’t claimed back. It counts as part of the cost.' : 'The GST comes off what you pay the government.' }}</p>
+        <p class="hint" v-if="e.gst && !e.gone">{{ e.noitc ? 'The GST isn’t claimed back. It counts as part of the cost.' : 'The GST comes off what you pay the government.' }}</p>
       </article>
       <aside class="beside">
         <h2 :class="'st-' + e.state">{{ status(e) }}</h2>
         <p class="said" role="status">{{ said }}</p>
         <p v-if="e.state === 'seen'" class="note">Match it on Accounts and this bill closes by itself. <a :href="'accounts.html?p=' + e.at.date.slice(0, 7) + '&a=' + e.at.acct">Go to the line</a></p>
-        <dl class="sums"><div><dt>Total</dt><dd>{{ money(e.total) }}</dd></div><div v-for="a in e.adj" class="added"><dt>{{ a.label }}<small v-if="a.why">{{ a.why }}</small></dt><dd>{{ money(-a.amt) }}</dd></div><div v-for="p in e.paid"><dt>Paid {{ day(p.date) }}{{ p.acct === 'cash' ? ', cash' : '' }}</dt><dd>{{ money(-p.amt) }}</dd></div>
+        <dl class="sums"><div><dt>Total</dt><dd>{{ money(e.total) }}</dd></div><div v-for="a in e.adj" class="added"><dt>{{ a.label }}<small v-if="a.why">{{ a.why }}</small> <button v-if="a.can !== null && !taking" type="button" class="quiet" @click="taking = { kind: 'note', i: a.can, wrong: '' }">Take back</button></dt><dd>{{ money(-a.amt) }}</dd></div><div v-for="p in e.paid"><dt>{{ p.undoes ? 'Payment taken back' : p.amt < 0 ? 'Got back' : 'Paid' }} {{ day(p.date) }}{{ p.acct === 'cash' ? ', cash' : '' }} <button v-if="p.can !== null && !taking" type="button" class="quiet" @click="taking = { kind: 'cash', i: p.can, wrong: '' }">Take back</button></dt><dd>{{ money(-p.amt) }}</dd></div>
           <template v-if="e.balance < 0"><div class="total" v-if="e.over.refund"><dt>Refund due to you</dt><dd>{{ money(e.over.refund) }}</dd></div><div class="total" v-if="e.over.advance"><dt>You paid extra</dt><dd>{{ money(e.over.advance) }}</dd></div></template><div v-else class="total" :class="{ clear: !e.balance }"><dt>{{ e.balance ? 'Pay the supplier' : 'Still to pay' }}</dt><dd>{{ money(e.balance) }}</dd></div></dl>
-        <p v-if="tds">The {{ money(tds) }} TDS goes to the government by {{ long(tdsDue) }}. It’s on your Tax page.</p>
+        <p v-if="tds && !e.gone">The {{ money(tds) }} TDS goes to the government by {{ long(tdsDue) }}. It’s on your Tax page.</p>
         <p v-if="e.state === 'due' || e.state === 'late'" class="hint">Pay from your bank as usual. The payment matches this bill when you add the statement.</p>
-        <div class="acts" v-if="e.balance > 0 && !e.paid.length && e.state !== 'seen'"><a v-if="!e.closed" class="second" :href="'bills.html?edit=' + e.id">Change</a><button type="button" class="quiet" @click="cash">Paid in cash</button></div>
-        <p class="hint" v-else-if="e.paid.length && !e.closed">To change a paid bill, undo its match on Accounts first.</p>
+        <div class="acts" v-if="!taking && e.balance > 0 && !e.paidSum && e.state !== 'seen'"><a v-if="!e.closed && !e.paid.length" class="second" :href="'bills.html?edit=' + e.id">Change</a><button type="button" class="quiet" @click="cash">Paid in cash</button></div>
+        <p class="hint" v-else-if="!taking && e.paidSum && !e.closed">To change a paid bill, {{ e.paid.some(p => p.line) ? 'undo its match on Accounts' : 'take back the payment' }} first.</p>
         <p class="hint" v-if="e.audited">This year is audited, so the bill is final. For any change, ask the supplier for a credit note.</p>
         <p class="note" v-if="e.balance < 0">{{ e.over.refund ? 'When the refund reaches your bank, it matches this bill.' : 'You paid more than the bill. If they send it back, it matches this bill.' }}</p>
-        <div class="acts" v-if="!less && e.room > 0 && e.state !== 'seen'"><button type="button" class="quiet" @click="less = { no: '', amt: '', why: 'Price reduced', wrong: '' }">Add their credit note</button><button v-if="e.balance < 0" type="button" class="quiet" @click="cash">Got it back in cash</button></div>
+        <p class="note" v-if="e.gone">{{ e.gone.why }}. It stays on record, and everything it posted was reversed on {{ long(e.gone.on) }}.</p>
+        <take-back v-if="taking" :title="taking.kind === 'cash' ? 'Take back this cash payment?' : taking.kind === 'note' ? 'Take back this credit note?' : 'Take this bill out of the books?'" :whys="whys[taking.kind]" :button="taking.kind === 'bill' ? 'Take it out' : 'Take it back'" :wrong="taking.wrong" @go="takeBack" @back="taking = null">{{ taking.kind === 'bill' ? 'Its cost, GST' + (tds ? ', TDS' : '') + ' and any cash payment go with it.' + (e.out.later ? ' Its month is closed, so this counts from today.' : '') : 'The bill will be due again for that amount.' }}</take-back>
+        <div class="acts" v-if="!taking && !less && !e.gone && !e.audited"><button v-if="!e.out.no" type="button" class="quiet" @click="taking = { kind: 'bill', wrong: '' }">Take this bill out</button></div>
+        <div class="acts" v-if="!taking && !less && e.room > 0 && e.state !== 'seen'"><button type="button" class="quiet" @click="less = { no: '', amt: '', why: 'Price reduced', wrong: '' }">Add their credit note</button><button v-if="e.balance < 0" type="button" class="quiet" @click="cash">Got it back in cash</button></div>
         <form v-if="less" class="ask-box" @submit.prevent="credit"><p>The supplier gives you this when they reduce or cancel a bill. The GST comes off what you claim, from today.</p>
           <div class="fields"><label>Their credit note number<input v-model="less.no"></label><label>Amount, with GST<input v-model="less.amt" inputmode="decimal"></label><label>Why<select v-model="less.why"><option v-for="w in ['Price reduced', 'Goods returned', 'Billed by mistake', 'Work not done']">{{ w }}</option></select></label></div>
           <p class="trouble" role="alert" v-if="less.wrong">{{ less.wrong }}</p><div class="acts"><button class="main">Add credit note</button><button type="button" class="quiet" @click="less = null">Back</button></div></form>
@@ -117,14 +121,14 @@
     </template>
   </template>
 </main>
-<script src="lib/vue-3.5.13.js?v=f67b4124"></script>
-<script src="js/data.js?v=f67b4124"></script>
-<script src="js/engine.js?v=f67b4124"></script>
-<script src="js/invoicing.js?v=f67b4124"></script>
-<script src="js/deals.js?v=f67b4124"></script>
-<script src="js/api.js?v=f67b4124"></script>
-<script src="js/layout.js?v=f67b4124"></script>
-<script src="js/papers.js?v=f67b4124"></script>
-<script src="js/bills.js?v=f67b4124"></script>
+<script src="lib/vue-3.5.13.js?v=1a63b674"></script>
+<script src="js/data.js?v=1a63b674"></script>
+<script src="js/engine.js?v=1a63b674"></script>
+<script src="js/invoicing.js?v=1a63b674"></script>
+<script src="js/deals.js?v=1a63b674"></script>
+<script src="js/api.js?v=1a63b674"></script>
+<script src="js/layout.js?v=1a63b674"></script>
+<script src="js/papers.js?v=1a63b674"></script>
+<script src="js/bills.js?v=1a63b674"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
-  <link rel="stylesheet" href="css/books.css?v=f67b4124">
+  <link rel="stylesheet" href="css/books.css?v=1a63b674">
 </head>
 <body>
 <main id="app" v-cloak>
@@ -62,7 +62,7 @@
         <p v-if="e.state === 'seen'" class="note">Match it on Accounts and this invoice closes by itself. <a :href="'accounts.html?p=' + e.at.date.slice(0, 7) + '&a=' + e.at.acct">Go to the line</a></p>
         <dl class="sums"><div><dt>Total</dt><dd>{{ money(e.total) }}</dd></div>
           <div v-for="a in e.adj" class="added"><dt>{{ a.label }}<small v-if="a.why">{{ a.why }}</small></dt><dd>{{ money(-a.amt) }}</dd></div>
-          <div v-for="p in e.paid"><dt>Received {{ day(p.date) }}{{ p.acct === 'cash' ? ', cash' : '' }}</dt><dd>{{ money(-p.amt) }}</dd></div>
+          <div v-for="p in e.paid"><dt>{{ p.undoes ? 'Payment taken back' : p.amt < 0 ? 'Paid back' : 'Received' }} {{ day(p.date) }}{{ p.acct === 'cash' ? ', cash' : '' }} <button v-if="p.can !== null && !mode" type="button" class="quiet" @click="taking = { i: p.can, wrong: '' }; mode = 'take'">Take back</button></dt><dd>{{ money(-p.amt) }}</dd></div>
           <template v-if="e.balance < 0"><div class="total" v-if="e.over.refund"><dt>To give back</dt><dd>{{ money(e.over.refund) }}</dd></div><div class="total" v-if="e.over.advance"><dt>Paid in advance</dt><dd>{{ money(e.over.advance) }}</dd></div></template><div v-else class="total" :class="{ clear: !e.balance }"><dt>Still due</dt><dd>{{ money(e.balance) }}</dd></div></dl>
         <p class="hint" v-if="e.audited">This year is audited, so the invoice is final. Use a credit note for any change.</p>
         <p class="note" v-if="e.balance < 0 && !mode">{{ e.over.refund ? 'Pay it back from your bank.' : 'They paid more than the invoice. If you pay it back, do it from your bank.' }} The payment matches this invoice when you add the statement.</p>
@@ -75,6 +75,7 @@
         </template>
         <sender v-if="mode === 'send'" :to="e.buyer.email" :text="message" :button="e.state === 'late' ? 'Send reminder' : 'Send again'" :files="e.files.filter(f => f.own && !f.sent)" @send="resend" @back="mode = ''"></sender>
         <div v-if="mode === 'cash'" class="ask-box"><p v-if="cashNote" class="trouble">{{ cashNote }}</p><template v-else><p>Did you receive {{ money(e.balance) }} in cash today?</p></template><div class="acts"><button v-if="!cashNote" type="button" class="main" @click="cash">Yes, add to cash</button><button type="button" class="quiet" @click="mode = ''">Back</button></div></div>
+        <take-back v-if="mode === 'take'" title="Take back this cash payment?" :whys="whys.cash" button="Take it back" :wrong="taking.wrong" @go="takeBack" @back="mode = ''">The invoice goes back to what was due before it.</take-back>
         <form v-if="mode === 'credit'" class="ask-box" @submit.prevent="credit">
           <p>A sent invoice is never changed or deleted. A credit note takes the amount off, with its GST.<template v-if="e.balance <= 0"> It’s already paid, so you will owe them the money back.</template></p>
           <div class="fields"><label>Take off, including GST<input v-model="less.amt" inputmode="decimal"></label><label>Why<select v-model="less.why"><option v-for="w in ['Sent by mistake', 'Price agreed was lower', 'Goods returned', 'Work not done']">{{ w }}</option></select></label></div>
@@ -87,14 +88,14 @@
     </template>
   </template>
 </main>
-<script src="lib/vue-3.5.13.js?v=f67b4124"></script>
-<script src="js/data.js?v=f67b4124"></script>
-<script src="js/engine.js?v=f67b4124"></script>
-<script src="js/invoicing.js?v=f67b4124"></script>
-<script src="js/deals.js?v=f67b4124"></script>
-<script src="js/api.js?v=f67b4124"></script>
-<script src="js/layout.js?v=f67b4124"></script>
-<script src="js/papers.js?v=f67b4124"></script>
-<script src="js/invoices.js?v=f67b4124"></script>
+<script src="lib/vue-3.5.13.js?v=1a63b674"></script>
+<script src="js/data.js?v=1a63b674"></script>
+<script src="js/engine.js?v=1a63b674"></script>
+<script src="js/invoicing.js?v=1a63b674"></script>
+<script src="js/deals.js?v=1a63b674"></script>
+<script src="js/api.js?v=1a63b674"></script>
+<script src="js/layout.js?v=1a63b674"></script>
+<script src="js/papers.js?v=1a63b674"></script>
+<script src="js/invoices.js?v=1a63b674"></script>
 </body>
 </html>

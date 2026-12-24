@@ -1,7 +1,7 @@
 const ask = new URLSearchParams(location.search);
 Vue.createApp({
-  components: { Trail: Papers.parts.Trail, Files: Papers.parts.Files },
-  data: () => ({ step: '', key: when.key, all: null, show: 'unpaid', said: '', lists: { suppliers: [], cats: [], rates: [] }, d: null, q: null, first: {}, editing: '', tried: false, separate: false, shot: '', pdf: false, e: null, less: null, finished: false }),
+  components: { Trail: Papers.parts.Trail, Files: Papers.parts.Files, TakeBack: Papers.parts.TakeBack },
+  data: () => ({ step: '', key: when.key, all: null, show: 'unpaid', said: '', lists: { suppliers: [], cats: [], rates: [] }, d: null, q: null, first: {}, editing: '', tried: false, separate: false, shot: '', pdf: false, e: null, less: null, taking: null, whys: Papers.WHYS, finished: false }),
   computed: {
     openDeals() { return this.all.deals.filter(r => !r.over).length + this.all.drafts.length; },
     deals() { return this.all.deals.filter(r => this.finished || !r.over); },
@@ -18,7 +18,7 @@ Vue.createApp({
       await this.quote(); this.step = 'edit'; return;
     }
     when.watch(async k => { this.key = k; this.all = await api.bills(k); });
-    this.all = await api.bills(this.key); this.step = 'list'; if (ask.has('deals')) this.show = 'deals';
+    this.all = await api.bills(this.key); this.step = 'list'; if (ask.has('deals')) this.show = 'deals'; if (ask.has('out')) this.said = 'Taken out of the books. It’s kept in the change log.';
   },
   methods: {
     ...ui,
@@ -35,7 +35,7 @@ Vue.createApp({
       await this.quote();
     },
     async pickWhat() { this.d.keep = this.d.claim = true; await this.quote(); },
-    attach(f) { if (!f) return; if (this.shot) URL.revokeObjectURL(this.shot); this.shot = URL.createObjectURL(f); this.pdf = f.type === 'application/pdf'; this.d.file = f.name; },
+    photo(f) { if (!f) return; if (this.shot) URL.revokeObjectURL(this.shot); this.shot = URL.createObjectURL(f); this.pdf = f.type === 'application/pdf'; this.d.file = f.name; },
     async save() {
       this.tried = true; await this.quote();
       if (this.q.wrong.length) return;
@@ -43,6 +43,12 @@ Vue.createApp({
       if (!r.wrong) location.replace(`bills.html?id=${r.id}&saved`);
     },
     async credit() { const r = await api.credit(this.e.id, ui.paise(this.less.amt), this.less.why, this.less.no); if (r.wrong) { this.less.wrong = r.wrong; return; } this.e = await api.paper(this.e.id); this.less = null; this.said = `Credit note ${r.no} added.`; },
+    async takeBack(why) {
+      const { kind, i } = this.taking, r = kind === 'cash' ? await api.undoCash(this.e.id, i, why) : kind === 'note' ? await api.undoNote(this.e.id, i, why) : await api.remove(this.e.id, why);
+      if (r.wrong) { this.taking.wrong = r.wrong; return; }
+      if (kind === 'bill' && !r.stays) { location.replace('bills.html?out'); return; }
+      this.e = await api.paper(this.e.id); this.taking = null; this.said = kind === 'bill' ? 'Taken out of the books from today.' : kind === 'cash' ? 'The cash payment is taken back.' : 'The credit note is taken back.';
+    },
     async cash() { const back = this.e.balance < 0; this.e = await api.payCash(this.e.id); this.said = back ? 'Added to your cash.' : 'Taken out of your cash.'; },
   },
 }).mount('#app');

@@ -1,6 +1,6 @@
 Vue.createApp({
-  components: { InvoiceSheet },
-  data: () => ({ dues: [], rows: [], list: [], cash: [], elsewhere: [], current: false, cats: [], moves: {}, acct: new URLSearchParams(location.search).get('a') || 'all', key: when.key, counted: '', count: null, show: 'open', at: null, closing: null, other: null, sheet: null, said: '' }),
+  components: { InvoiceSheet, Files: Papers.parts.Files },
+  data: () => ({ dues: [], rows: [], list: [], cash: [], elsewhere: [], current: false, cats: [], moves: {}, acct: new URLSearchParams(location.search).get('a') || 'all', key: when.key, counted: '', count: null, show: 'open', at: null, clip: null, closing: null, other: null, sheet: null, said: '' }),
   computed: {
     one() { return this.list.find(a => a.id === this.acct); },
     label() { return Books.period(this.key).label; },
@@ -54,6 +54,9 @@ Vue.createApp({
       this.said = this.left ? `Matched. ${this.left} left.` : ''; this.other = null;
       setTimeout(() => { this.closing = null; this.next(id); }, 750);
     },
+    pin(r, ev) { const n = [...ev.target.files].map(f => f.name); ev.target.value = ''; if (n.length) this.attach(r, n); },
+    async attach(r, names) { r.files = await api.attach(r.id, names); this.said = `Attached ${names.join(', ')}.`; },
+    async detach(r, f) { r.files = await api.detach(r.id, f.id); },
     accept(r) { this.settle(r.id, api.accept(r.id)); },
     quick(r, what) {
       const who = r.text.replace(/^(UPI|NEFT|IMPS|RTGS)( CR| DR)? /, '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
