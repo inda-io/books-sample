@@ -77,6 +77,7 @@
     // Some banks put the newest first. The order that makes the balances work is the right one.
     const back = [...lines].reverse(), older = lines.length > 1 && lines[0].date > lines[lines.length - 1].date;
     if (older || (lines.length > 1 && lines[0].date === lines[lines.length - 1].date && broken(back).length < broken(lines).length)) lines = back;
+    lines.forEach(l => { l.text ||= 'No details'; });
     const breaks = broken(lines), proof = lines.length > 1 && lines.every(l => l.balance !== null);
     const swapped = proof && breaks.length > 0 && !broken(lines.map(l => ({ ...l, amt: -l.amt }))).length;
     return { need, lines, unread, breaks, proof, swapped, opening: lines.length && lines[0].balance !== null ? lines[0].balance - lines[0].amt : null };

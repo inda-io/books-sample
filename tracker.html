@@ -48,7 +48,7 @@ const ROAD = [
   ['done', 'Sample screens', 'Online, ready to try'],
   ['done', 'Database and API', 'First version built'],
   ['done', 'API catches up', 'Does what the sample does, tested on made-up data'],
-  ['next', 'Real screens', 'Accounts works. The others follow'],
+  ['next', 'Real screens', 'Accounts and Add a statement work. The others follow'],
   ['', 'Your own books', 'Read from Zoho, 2026–27'],
   ['', 'Run beside Zoho', 'Until you, accountant and CA are happy']];
 const WAIT = [
@@ -86,11 +86,12 @@ const ASK = {
     ['From which dates did the 1%, 1.5%, 6% and 7.5% GST rates apply, and when did 28% fully end?', 'Not confirmed. A company can turn each one on.'],
     ['If an audited year has the right amount under the wrong account, is a journal in the current year the right fix?', 'That is the only way Books allows, as an audited year can’t change.']]};
 const BUILD = [
-  ['Real screens', 'Accounts is done: it runs on the API and says the same as the sample. Next is adding a statement, then the others.'],
+  ['Real screens', 'Accounts and Add a statement are done: they run on the API and do the same as the sample. Next are invoices and bills, then Manage.'],
   ['Sign-in', 'Works with the real Inda on a developer’s computer. Signing out there is still to be tried, and so is a second person.'],
   ['Who may open the books', 'A page under Manage to add and remove people. Until then it is done by the developer.'],
+  ['Remove an older statement', 'Works right after adding it. The list of earlier statements comes with Manage.'],
   ['Invoice PDF', 'Its own button that downloads the file, apart from Print. The sample only shows a note.'],
-  ['Real bank files', 'Reading has only been tried on made-up statements.']];
+  ['Real bank files', 'Excel, old and new, CSV and web pages named .xls can be read. Only tried on made-up statements so far; PDF isn’t read.']];
 const DECIDED = [
   ['Sign-in', 'With an Inda account. Inda says who someone is; the company’s own list says who may open its books, and removing someone works at once.'],
   ['Stages before an invoice or bill are optional', 'Quote, proforma, sales order, then invoice. Purchase order, then bill. Only the template changes, and documents can be attached at each stage.'],
