@@ -35,7 +35,7 @@
     <div class="fields which">
       <label>Which account is this?<select v-model="acct" @change="reread"><option value="" disabled>Choose an account</option><option v-for="a in have.accounts" :value="a.id">{{ a.name }}</option><option value="new">A new account</option></select></label>
       <template v-if="acct === 'new'">
-        <label>Name<input v-model="fresh.name" placeholder="Such as Current account"></label>
+        <label>Bank<input v-model="fresh.bank" placeholder="Such as ICICI"></label>
         <label>Last 4 digits<input v-model="fresh.no" maxlength="4" inputmode="numeric"></label>
         <label>Kind<select v-model="fresh.type" @change="reread"><option value="bank">Bank account</option><option value="card">Credit card</option></select></label>
       </template>

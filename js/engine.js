@@ -30,6 +30,8 @@
   const open = l => l.links.length === 0;
   const entry = (s, id) => s.entries.find(e => e.id === id);
   const account = (s, id) => s.accounts.find(a => a.id === id);
+  // People know an account by its bank and last 4 digits: ICICI Account 4417, HDFC Card 3310.
+  const accountName = (bank, type, no) => [bank.trim(), type === 'card' ? 'Card' : 'Account', no].filter(Boolean).join(' '), shortName = name => name.replace(/ account\b/i, '');
   const ledgerName = (s, id) => (account(s, id) || { name: id }).name;
   const sign = e => e.kind === 'earn' ? 1 : e.kind === 'spend' ? -1 : transfer(e) ? 0 : MOVES[e.what].dir;
 
@@ -412,5 +414,5 @@
     return { ours, z };
   }
 
-  g.Books = { closedText, person, over, isAudited, auditYear, audit, FINAL, KINDS, chart, headOf, isClosed, nextToClose, finished, changedMonth, checks, headTotal, close, reopen, postJournal, reverseJournal, addHead, fixable, nowOf, fix, own, dayName, CATS, MOVES, GST_HEADS, sum, transfer, gstOf, totalOf, adjOf, paidOf, balance, open, entry, account, ledgerName, sign, period, addMonths, lastDay, monthName, journal, balances, candidates, explain, fee, suggest, match, matchNew, matchTransfer, create, accept, certain, undo, start, seller, zoho, stamp, rs };
+  g.Books = { closedText, person, over, isAudited, auditYear, audit, FINAL, KINDS, chart, headOf, isClosed, nextToClose, finished, changedMonth, checks, headTotal, close, reopen, postJournal, reverseJournal, addHead, fixable, nowOf, fix, own, dayName, CATS, MOVES, GST_HEADS, sum, transfer, gstOf, totalOf, adjOf, paidOf, balance, open, entry, account, accountName, shortName, ledgerName, sign, period, addMonths, lastDay, monthName, journal, balances, candidates, explain, fee, suggest, match, matchNew, matchTransfer, create, accept, certain, undo, start, seller, zoho, stamp, rs };
 })(globalThis);

@@ -1,7 +1,7 @@
 /* Stands in for the server's /api. Pages call only this, and never work out money themselves.
    In the real app each function becomes a fetch(), and engine.js becomes C# in the Domain project. */
 (function (g) {
-  const B = g.Books, KEY = 'books-ux-11', rs = B.rs;
+  const B = g.Books, KEY = 'books-ux-12', rs = B.rs;
   let s;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch { /* start afresh */ }
   if (!s) s = B.start();
@@ -156,8 +156,8 @@
         gap: read.opening !== null && first >= s.start && own.length ? read.opening - had : 0, since: prior ? prior.date : null });
     },
     addAccount(d) { // the opening balance is parked where the accountant will see it
-      const id = 'a' + (s.accounts.length + 1), name = [d.name.trim(), d.no].filter(Boolean).join(' ');
-      s.accounts.splice(s.accounts.length - 1, 0, { id, name, short: name, no: d.no, type: d.type });
+      const id = 'a' + (s.accounts.length + 1), name = B.accountName(d.bank, d.type, d.no);
+      s.accounts.splice(s.accounts.length - 1, 0, { id, name, short: B.shortName(name), no: d.no, type: d.type });
       openWith(id, d.opening);
       B.stamp(s, `Added account ${name}, opening balance ${rs(d.opening)}`);
       return done(id);
@@ -327,15 +327,15 @@
       B.stamp(s, `Turned ${on ? 'on' : 'off'} GST ${rate}%`); return done(true);
     },
     saveMoney(d) { // a bank account, card or cash
-      const wrong = [], old = d.id && B.account(s, d.id), nm = d.name.trim(), digits = (d.number || '').replace(/\s/g, ''), type = old ? old.type : d.type, ifsc = (d.ifsc || '').trim().toUpperCase(), sum = ui.paise(d.opening) * (type === 'card' ? -1 : 1);
-      if (!nm) wrong.push(['name', 'Give the account a name.']);
-      else if (s.accounts.some(a => a !== old && I.same(a.name, nm)) || Object.keys(B.balances(s)).some(k => I.same(k, nm) && !(old && k === old.name))) wrong.push(['name', 'That name is already used. Choose another.']);
+      const wrong = [], old = d.id && B.account(s, d.id), digits = (d.number || '').replace(/\s/g, ''), type = old ? old.type : d.type, nm = old ? d.name.trim() : d.name.trim() && B.accountName(d.name, type, digits.slice(-4)), ifsc = (d.ifsc || '').trim().toUpperCase(), sum = ui.paise(d.opening) * (type === 'card' ? -1 : 1);
+      if (!nm) wrong.push(['name', old ? 'Give the account a name.' : 'Which bank is it with?']);
+      else if (s.accounts.some(a => a !== old && I.same(a.name, nm)) || Object.keys(B.balances(s)).some(k => I.same(k, nm) && !(old && k === old.name))) wrong.push(['name', old ? 'That name is already used. Choose another.' : `You already have ${nm}.`]);
       if (type !== 'cash' && !/^\d{4,18}$/.test(digits)) wrong.push(['number', type === 'card' ? 'Add the last 4 digits of the card.' : 'Add the account number, or at least its last 4 digits.']);
       if (type === 'card' && digits.length > 4) wrong.push(['number', 'Only the last 4 digits of a card, please. Never store the full number.']);
       if (ifsc && !I.isIfsc(ifsc)) wrong.push(['ifsc', 'An IFSC has 11 characters: 4 letters, a zero, then 6 more.']);
       if (wrong.length) return done({ wrong });
       const a = old || { id: 'a' + (s.accounts.length + 1), type }, was = old && { ...old, opening: s.opening[old.id] || 0 };
-      Object.assign(a, { name: nm, short: nm.replace(/ account\b/i, ''), no: digits.slice(-4), ...(type === 'bank' ? { number: digits, ifsc } : {}) });
+      Object.assign(a, { name: nm, short: B.shortName(nm), no: digits.slice(-4), ...(type === 'bank' ? { number: digits, ifsc } : {}) });
       if (!old) s.accounts.splice(s.accounts.findIndex(x => x.type === 'cash'), 0, a);
       const diff = sum - (s.opening[a.id] || 0);
       openWith(a.id, sum);

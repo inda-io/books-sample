@@ -24,7 +24,7 @@
       if (['04', '07'].includes(m)) add('cur', d('20'), 'ATM WDL MG ROAD', -5000);
       let big = 0;
       if (m === '08') { big = 500; entries.push(earn(no(), d('10'), 'Meghdoot Logistics', 'Brand identity', 500000)); add('cur', d('24'), 'RTGS MEGHDOOT LOGISTICS', 540000); add('cur', d('26'), 'TRF TO 9082', -300000); add('res', d('26'), 'TRF FROM 4417', 300000); }
-      if (['06', '09'].includes(m)) add('res', d('30'), 'INTEREST CREDIT', m === '06' ? 3420 : 4110);
+      if (['06', '09'].includes(m)) add('res', d('30'), 'FD INTEREST CREDIT', m === '06' ? 3420 : 4110);
       gstDue = (200 + signs + big - 60 - 12 - print) * 180;
     }
     lines.push(line('L0', 'cur', '2026-10-28', 'UPI KRISHNA CABS', -3200));
@@ -49,7 +49,7 @@
       line('L11', 'cur', '2026-11-18', 'NEFT CR SAFFRON LANE RETAIL', 93220), line('L12', 'cur', '2026-11-19', 'GST CHALLAN', -gstDue),
       line('L13', 'cur', '2026-11-21', 'IMPS DIVYA RAO', -40000, true), line('L21', 'card', '2026-11-22', 'SKYWAY AIRLINES', -8940), line('L14', 'cur', '2026-11-23', 'RTGS MEGHDOOT LOGISTICS', 300000),
       line('L15', 'cur', '2026-11-24', 'UPI SWATHI STORES', -2360), line('L22', 'cur', '2026-11-25', 'TRF TO 9082', -500000), line('L23', 'res', '2026-11-25', 'TRF FROM 4417', 500000),
-      line('L16', 'cur', '2026-11-26', 'NEFT CR BANYAN HOMES LLP', 53100), line('L17', 'cur', '2026-11-30', 'SALARY BATCH TEAM OF 4', -260000, true), line('L24', 'res', '2026-11-30', 'INTEREST CREDIT', 5260),
+      line('L16', 'cur', '2026-11-26', 'NEFT CR BANYAN HOMES LLP', 53100), line('L17', 'cur', '2026-11-30', 'SALARY BATCH TEAM OF 4', -260000, true), line('L24', 'res', '2026-11-30', 'FD INTEREST CREDIT', 5260),
       line('L25', 'cur', '2026-12-02', 'NEFT DR LAKSHMI ESTATES RENT', -64800), line('L26', 'cur', '2026-12-03', 'NEFT CR NILGIRI FOODS PVT LTD', 81000), line('L27', 'cur', '2026-12-04', 'TRF TO 9082', -100000));
 
     entries.filter(e => e.cashOn).forEach(e => { e.paid.push({ acct: 'cash', amt: e.base, date: e.cashOn }); delete e.cashOn; });
@@ -57,7 +57,7 @@
     opening['Retained earnings'] = -Object.values(opening).reduce((t, x) => t + x, 0);
     return {
       today: '2026-12-05', start: '2026-04-01', closed: '2026-08', audited: '', reopened: [], journals: [], undone: [], heads: [], openedOn: {}, company: 'Kaveri Design Studio Pvt Ltd', opening,
-      accounts: [{ id: 'cur', name: 'Current account 4417', short: 'Current 4417', no: '4417', number: '000100004417', ifsc: 'MADE0000123', type: 'bank' }, { id: 'res', name: 'Savings account 9082', short: 'Savings 9082', no: '9082', number: '000100009082', ifsc: 'MADE0000123', type: 'bank' }, { id: 'card', name: 'Credit card 3310', short: 'Card 3310', no: '3310', type: 'card' }, { id: 'cash', name: 'Cash', short: 'Cash', no: '', type: 'cash' }],
+      accounts: [{ id: 'cur', name: 'ICICI Account 4417', short: 'ICICI 4417', no: '4417', number: '000100004417', ifsc: 'MADE0000123', type: 'bank' }, { id: 'res', name: 'IDFC Account 9082', short: 'IDFC 9082', no: '9082', number: '000100009082', ifsc: 'MADE0000123', type: 'bank' }, { id: 'card', name: 'HDFC Card 3310', short: 'HDFC Card 3310', no: '3310', type: 'card' }, { id: 'cash', name: 'Cash', short: 'Cash', no: '', type: 'cash' }],
       // PANs with 0000 are never issued, so none of these GST numbers can belong to anyone.
       us: { state: '29', gstin: '29AAACK0000K1ZZ', address: '14 Lake View Road, Bengaluru 560001', email: 'accounts@kaveri.example', upi: 'kaveri@example', payTo: 'cur', prefix: 'INV-', next: 1, terms: 15, gst: [5, 18] },
       contacts: {

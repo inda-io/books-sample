@@ -1,12 +1,12 @@
 Vue.createApp({
   data: () => ({
     step: 'choose', over: false, pasting: false, sorry: '', said: '', have: { accounts: [], start: '' }, names: Statement.ROLES,
-    samples: [['current-4417-december.csv', 'Current account'], ['savings-9082-december.xlsx', 'Savings, in Excel'], ['card-3310-december.csv', 'Credit card'], ['current-4417-missing-days.csv', 'One with missing days']],
-    file: '', rows: [], header: -1, roles: [], acct: '', fresh: { name: '', no: '', type: 'bank' }, got: { need: [], lines: [], unread: [], breaks: [] }, plan: null, result: null,
+    samples: [['icici-4417-december.csv', 'ICICI account'], ['idfc-9082-december.xlsx', 'IDFC account, in Excel'], ['hdfc-card-3310-december.csv', 'HDFC credit card'], ['icici-4417-missing-days.csv', 'One with missing days']],
+    file: '', rows: [], header: -1, roles: [], acct: '', fresh: { bank: '', no: '', type: 'bank' }, got: { need: [], lines: [], unread: [], breaks: [] }, plan: null, result: null,
   }),
   async created() { this.have = await api.statements(); },
   computed: {
-    ready() { return this.acct && !this.got.need.length && this.got.lines.length && (this.acct === 'new' ? this.fresh.name.trim() : this.plan && this.plan.fresh && !this.plan.closed); },
+    ready() { return this.acct && !this.got.need.length && this.got.lines.length && (this.acct === 'new' ? this.fresh.bank.trim() && /^\d{4}$/.test(this.fresh.no) : this.plan && this.plan.fresh && !this.plan.closed); },
     view() { // the file's own rows, beside what we made of them
       const by = {}, bad = {};
       (this.plan ? this.plan.lines : this.got.lines).forEach(l => { by[l.n] = l; }); this.got.unread.forEach(u => { bad[u.n] = u; });
@@ -67,6 +67,6 @@ Vue.createApp({
     },
     async undo(r) { await api.undo(r.id); this.result = await api.imported(this.result.id); this.said = 'Match undone. The change is kept in the log.'; },
     async remove(i) { await api.removeStatement(i.id); await this.restart(); this.said = `Removed ${i.file} and its lines. Anything matched to them is open again.`; },
-    async restart() { this.have = await api.statements(); this.step = 'choose'; this.sorry = ''; this.said = ''; this.pasting = false; this.fresh = { name: '', no: '', type: 'bank' }; },
+    async restart() { this.have = await api.statements(); this.step = 'choose'; this.sorry = ''; this.said = ''; this.pasting = false; this.fresh = { bank: '', no: '', type: 'bank' }; },
   },
 }).mount('#app');

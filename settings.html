@@ -33,11 +33,11 @@
     <tr v-for="a in s.accounts" :class="{ shut: a.closed }"><th><button type="button" class="quiet" @click="open(a)">{{ a.name }}</button></th><td>{{ a.closed ? 'Closed' : a.type === 'cash' ? '' : a.type === 'card' ? 'Ends in ' + a.no : a.number || 'Ends in ' + a.no }}</td><td class="n">{{ a.type === 'card' ? 'You owe ' + money(-a.balance) : money(a.balance) }}</td></tr></tbody></table>
   <form v-if="d && show === 'accounts'" class="set one" @submit.prevent="saveMoney"><div class="fields">
     <label v-if="!d.id">Kind<select v-model="d.type"><option value="bank">Bank account</option><option value="card">Credit card</option></select></label>
-    <label :class="{ bad: why('name') }">Name<input v-model="d.name" placeholder="Such as Current account 4417"><em v-if="why('name')">{{ why('name') }}</em></label>
+    <label :class="{ bad: why('name') }">{{ d.id ? 'Name' : 'Bank' }}<input v-model="d.name" :placeholder="d.id ? '' : 'Such as ICICI'"><em v-if="why('name')">{{ why('name') }}</em></label>
     <template v-if="d.type !== 'cash'"><label :class="{ bad: why('number') }">{{ d.type === 'card' ? 'Last 4 digits' : 'Account number' }}<input v-model="d.number" inputmode="numeric" :maxlength="d.type === 'card' ? 4 : 18"><em v-if="why('number')">{{ why('number') }}</em></label></template>
     <template v-if="d.type === 'bank'"><label :class="{ bad: why('ifsc') }">IFSC<input v-model="d.ifsc" maxlength="11" autocapitalize="characters"><em v-if="why('ifsc')">{{ why('ifsc') }}</em></label></template>
     <label>{{ d.type === 'card' ? 'You owed on ' : 'Balance on ' }}{{ longDay(s.start) }}<input v-model="d.opening" inputmode="decimal" placeholder="0"></label></div>
-    <p class="hint">{{ d.type === 'cash' ? '' : 'The last 4 digits are how a statement file and your transfers are recognised. ' }}A changed starting balance is set aside for your accountant to check.</p>
+    <p class="hint">{{ d.type === 'cash' ? '' : (d.id ? '' : 'The account is named after its bank and last 4 digits, such as ' + (d.type === 'card' ? 'HDFC Card 3310' : 'ICICI Account 4417') + '. ') + 'The last 4 digits are how a statement file and your transfers are recognised. ' }}A changed starting balance is set aside for your accountant to check.</p>
     <p class="trouble" role="alert" v-if="why('close')"><strong>This account can’t be closed yet.</strong>{{ why('close') }}</p>
     <div class="acts"><button class="main">Save</button><button type="button" class="quiet" @click="back">Cancel</button><button v-if="d.id && d.type !== 'cash'" type="button" class="quiet far" @click="closeMoney">{{ d.closed ? 'Reopen this account' : 'Close this account' }}</button></div>
   </form>
