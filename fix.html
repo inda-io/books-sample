@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
-  <link rel="stylesheet" href="css/books.css">
+  <link rel="stylesheet" href="css/books.css?v=f67b4124">
 </head>
 <body>
 <main id="app" v-cloak>
@@ -42,13 +42,13 @@
       <div class="gridwrap" v-else><table class="grid read journal"><tbody v-for="j in d.posted"><tr class="first"><td>{{ day(j.date) }}</td><td colspan="3"><strong>{{ j.text || 'The difference' }}</strong></td></tr><tr v-for="r in j.rows"><td></td><td :class="{ credit: r[1] < 0 }">{{ r[0] }}</td><td class="n">{{ r[1] > 0 ? plain(r[1]) : '' }}</td><td class="n">{{ r[1] < 0 ? plain(r[1]) : '' }}</td></tr></tbody></table></div></aside></form>
   </template>
 </main>
-<script src="lib/vue-3.5.13.js"></script>
-<script src="js/data.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/invoicing.js"></script>
-<script src="js/deals.js"></script>
-<script src="js/api.js"></script>
-<script src="js/layout.js"></script>
-<script src="js/fix.js"></script>
+<script src="lib/vue-3.5.13.js?v=f67b4124"></script>
+<script src="js/data.js?v=f67b4124"></script>
+<script src="js/engine.js?v=f67b4124"></script>
+<script src="js/invoicing.js?v=f67b4124"></script>
+<script src="js/deals.js?v=f67b4124"></script>
+<script src="js/api.js?v=f67b4124"></script>
+<script src="js/layout.js?v=f67b4124"></script>
+<script src="js/fix.js?v=f67b4124"></script>
 </body>
 </html>
