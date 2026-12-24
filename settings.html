@@ -7,11 +7,11 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
-  <link rel="stylesheet" href="css/books.css?v=3ae156da">
+  <link rel="stylesheet" href="css/books.css?v=9e294772">
 </head>
 <body>
 <main id="app" v-cloak><template v-if="s">
-  <div class="head"><h1>{{ title }}</h1><button v-if="!d && !['company', 'gst'].includes(show)" type="button" class="main" @click="open(null)">{{ { accounts: 'Add an account', customers: 'Add a customer', suppliers: 'Add a supplier', items: 'Add an item' }[show] }}</button></div>
+  <div class="head"><h1>{{ title }}</h1><button v-if="!d && !['company', 'gst'].includes(show)" type="button" class="main" @click="open(null)">{{ { accounts: 'Add an account', customers: 'Add a customer', suppliers: 'Add a supplier', items: 'Add an item', people: 'Add a person' }[show] }}</button></div>
   <p class="said" role="status">{{ said }}</p>
 
   <form v-if="d && show === 'company'" class="set" @submit.prevent="saveCompany" @input="check">
@@ -56,7 +56,7 @@
     <label>{{ role === 'customer' ? 'Days they get to pay' : 'Days you get to pay' }}<select v-model.number="d.terms"><option v-for="n in terms" :value="n">{{ n ? n + ' days' : 'Straight away' }}</option></select></label>
     <label v-if="role === 'customer'">TDS they usually deduct<select v-model.number="d.tds"><option v-for="n in [0, 1, 2, 5, 10]" :value="n">{{ n ? n + '%' : 'None' }}</option></select></label>
     <label>Name on your bank statement, if different<input v-model="d.onBank"></label></div>
-    <div class="trouble" role="alert" v-if="twin"><strong>You already have {{ twin }}.</strong>Join them if they’re the same. They count as one from now on, with {{ twin }}’s details. Entries already made keep the name {{ d.was }}. You can separate them again.<br><button type="button" class="second" @click="savePerson(true)">Join them</button></div>
+    <div class="trouble" role="alert" v-if="twin"><strong>You already have {{ twin }}.</strong>Join them if they’re the same. They count as one from now on, using the details of {{ twin }}. Entries already made keep the name {{ d.was }}. You can separate them again.<br><button type="button" class="second" @click="savePerson(true)">Join them</button></div>
     <p class="hint" v-for="j in d.joined">Joined with {{ j }}. <button type="button" class="quiet" @click="separate(j)">Separate them</button></p>
     <div class="acts"><button class="main">Save</button><button type="button" class="quiet" @click="back">Cancel</button><button v-if="d.was && !d.entries && !d.joined.length" type="button" class="quiet far" @click="dropPerson">Remove</button></div>
   </form>
@@ -80,14 +80,27 @@
     <label>GST<select v-model.number="d.rate"><option v-for="n in withRate(rates, d.rate)" :value="n">{{ n }}%</option></select></label></div>
     <div class="acts"><button class="main">Save</button><button type="button" class="quiet" @click="back">Cancel</button><button v-if="d.was" type="button" class="quiet far" @click="dropThing">Remove</button></div>
   </form>
+  <template v-if="!d && show === 'people'">
+    <p class="lead">Everyone here can see and change everything in these books. They sign in with their phone number.</p>
+    <table class="list files" v-if="openers.length"><thead><tr><th>Name</th><th>Phone</th><th></th></tr></thead><tbody>
+      <tr v-for="p in openers"><th>{{ p.name }}{{ p.you ? ' (you)' : '' }}</th><td>{{ phone(p.phone) }}</td><td class="n"><button v-if="!p.you" type="button" class="quiet" :aria-label="'Remove ' + p.name" @click="dropOpener(p)">Remove</button></td></tr></tbody></table>
+    <p v-else>No one yet.</p>
+    <p class="hint">Someone you remove can’t open the books from that moment. What they did stays in the change log.</p>
+  </template>
+  <form v-if="d && show === 'people'" class="set one" @submit.prevent="saveOpener"><div class="fields">
+    <label :class="{ bad: why('name') }">Name<input v-model="d.name" autocomplete="off"><em v-if="why('name')">{{ why('name') }}</em></label>
+    <label :class="{ bad: why('phone') }">Phone number<input type="tel" v-model="d.phone" autocomplete="off" placeholder="10 digits"><em v-if="why('phone')">{{ why('phone') }}</em></label></div>
+    <p class="hint">They will see every invoice, bill and bank line, and can change them. Check the number: whoever has it gets in.</p>
+    <div class="acts"><button class="main">Let them in</button><button type="button" class="quiet" @click="back">Cancel</button></div>
+  </form>
 </template></main>
-<script src="lib/vue-3.5.13.js?v=3ae156da"></script>
-<script src="js/data.js?v=3ae156da"></script>
-<script src="js/engine.js?v=3ae156da"></script>
-<script src="js/invoicing.js?v=3ae156da"></script>
-<script src="js/deals.js?v=3ae156da"></script>
-<script src="js/api.js?v=3ae156da"></script>
-<script src="js/layout.js?v=3ae156da"></script>
-<script src="js/settings.js?v=3ae156da"></script>
+<script src="lib/vue-3.5.13.js?v=9e294772"></script>
+<script src="js/data.js?v=9e294772"></script>
+<script src="js/engine.js?v=9e294772"></script>
+<script src="js/invoicing.js?v=9e294772"></script>
+<script src="js/deals.js?v=9e294772"></script>
+<script src="js/api.js?v=9e294772"></script>
+<script src="js/layout.js?v=9e294772"></script>
+<script src="js/settings.js?v=9e294772"></script>
 </body>
 </html>

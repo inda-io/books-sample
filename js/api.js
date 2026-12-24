@@ -6,7 +6,7 @@
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch { /* start afresh */ }
   const D = g.Deals;
   if (!s) s = D.sample(B.start());
-  s.imports ||= []; s.layouts ||= {}; s.deals ||= [];
+  s.imports ||= []; s.openers ||= [{ id: 'u1', name: 'Asha Rao', phone: '5000000001', you: true }, { id: 'u2', name: 'Ravi Menon', phone: '5000000002' }]; s.layouts ||= {}; s.deals ||= [];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private window */ } };
   const copy = x => JSON.parse(JSON.stringify(x));
   const abs = Math.abs, line = id => s.lines.find(l => l.id === id);
@@ -423,7 +423,7 @@
     closeMoney(id, closed) {
       const a = B.account(s, id), left = s.lines.filter(l => l.acct === id && B.open(l)).length, bal = B.balances(s)[a.name] || 0, coming = s.entries.some(e => B.transfer(e) && B.balance(e) && [e.from, e.to].includes(id));
       if (closed) {
-        const why = bal ? `It still has ${rs(bal)}. Move that out first.` : left ? `It still has ${left} open ${left === 1 ? 'line' : 'lines'}. Match them first.` : coming ? 'A transfer to or from it isn’t finished yet.' : s.us.payTo === id ? 'Your invoices ask customers to pay into it. Choose another account in Company details first.' : '';
+        const why = bal < 0 ? `You still owe ${rs(-bal)} on it. Pay that first.` : bal ? `It still has ${rs(bal)}. Move that out first.` : left ? `It still has ${left} open ${left === 1 ? 'line' : 'lines'}. Match them first.` : coming ? 'A transfer to or from it isn’t finished yet.' : s.us.payTo === id ? 'Your invoices ask customers to pay into it. Choose another account in Company details first.' : '';
         if (why) return done({ wrong: [['close', why]] });
       }
       a.closed = closed; B.stamp(s, `${closed ? 'Closed' : 'Reopened'} account ${a.name}`);
@@ -480,6 +480,18 @@
       return done({ ok: true });
     },
     dropThing(what) { s.things = s.things.filter(t => t.what !== what); B.stamp(s, `Removed ${what} from what you sell`); return done(true); },
+    /* Who may open the books. The phone is what they sign in with. */
+    openers: () => done([...s.openers].sort((a, b) => a.name.localeCompare(b.name))),
+    addOpener(d) {
+      const wrong = [], name = d.name.trim(), phone = d.phone.replace(/[\s().-]/g, '').replace(/^(?:\+?91|0)([1-9]\d{9})$/, '$1'), same = s.openers.find(p => p.phone === phone);
+      if (!name) wrong.push(['name', 'Give their name.']);
+      if (!/^([1-9]\d{9}|\+(?!91)[1-9]\d{7,14})$/.test(phone)) wrong.push(['phone', 'Give the phone number as 10 digits, or with + and the country code.']);
+      else if (same) wrong.push(['phone', `${same.name} already uses this number.`]);
+      if (wrong.length) return done({ wrong });
+      s.openers.push({ id: 'u' + Date.now(), name, phone }); B.stamp(s, `Let ${name} open the books`);
+      return done({ ok: true });
+    },
+    dropOpener(id) { const p = s.openers.find(x => x.id === id); if (!p || p.you) return done({ wrong: true }); s.openers = s.openers.filter(x => x !== p); B.stamp(s, `${p.name} can no longer open the books`); return done(true); },
     /* ---- the accountant's tools ---- */
     closing() {
       const next = B.nextToClose(s), months = [];

@@ -200,7 +200,8 @@ li:not(.open) .seam { background: var(--stamp); }
 .fresh td { background: #f7f5fc; border-top: 2px solid var(--stamp); }
 .check { display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
 .check input { width: 1.125rem; height: 1.125rem; accent-color: var(--stamp); }
-.gridwrap + .hint { margin-top: .75rem; }
+.gridwrap + .hint, .list + .hint { margin-top: .75rem; }
+.lead + .list { margin-top: 1rem; }
 .read { font-stretch: 95%; }
 .read tfoot td { font-weight: 650; border-top: 2px solid var(--ink); }
 .read .credit { padding-left: 2.5rem; }
