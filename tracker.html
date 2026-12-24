@@ -54,8 +54,7 @@ const ROAD = [
 const WAIT = [
   ['Try the sample screens', '<a href="https://inda-io.github.io/books-sample/">inda-io.github.io/books-sample</a>. Especially Close a month, Correct an entry and credit notes. Say what isn’t straightforward.'],
   ['Send the questions below to your CA', 'Tell me the answers by number and I’ll put them in the rules.'],
-  ['Choose a name', 'Seven are ready. Sandhi is suggested, with Tulya second. Logos follow your choice.'],
-  ['Decide where attached files are kept', 'Suggested: in the Postgres database, up to about 10 MB a file, so backups cover them and there is no other service to run. The database grows faster, and they can be moved out later.']];
+  ['Check the trademark', 'The name and logo are settled. Have the trademark checked before the name is used in public, then book the web address.']];
 const ASK = {
   'GST': [
     ['Is this list of GST rates complete, and which do we need? Did any goods keep an old rate?', 'In the screens we choose from 0.1, 0.25, 1, 1.5, 3, 5, 6, 7.5, 12, 18, 28 and 40%. Only 5 and 18% are on to begin with, and 0% always is. The API has the same list. See question 25 for the dates.'],
@@ -88,7 +87,6 @@ const ASK = {
     ['If an audited year has the right amount under the wrong account, is a journal in the current year the right fix?', 'That is the only way Books allows, as an audited year can’t change.']]};
 const BUILD = [
   ['Real screens', 'The sample screens working on the API, with sign-in.'],
-  ['Attached files', 'The rules work in the API, but only file names are kept until you decide where the files go.'],
   ['Invoice PDF', 'Its own button that downloads the file, apart from Print. The sample only shows a note.'],
   ['Real bank files', 'Reading has only been tried on made-up statements.'],
   ['Taking back a mistake', 'A cash payment, a supplier’s credit note or a bill added by mistake. Done in the sample; the API is being changed to match, along with GST on staff food.']];
@@ -108,7 +106,8 @@ const DECIDED = [
   ['Cards', 'Only the last 4 digits are kept.'],
   ['Menu', 'Daily work only. The rest is under Manage.'],
   ['Trial', 'Your own company, 2026–27, reading from Zoho without changing anything there.'],
-  ['Where it lives', 'books.inda.io, on Postgres and .NET. The code is private; only the sample screens are public.']];
+  ['Attached files', 'Kept in the Postgres database, up to 10 MB each. Working in the API; the sample keeps only the names.'],
+  ['Where it lives', 'books.inda.io, on Postgres and .NET. The code is private; only the sample screens and this tracker are public.']];
 const LATER = [
   ['Reopening an audited year', 'Only for the rare case where the filing itself is revised. To decide: who may do it, what proof is kept, and how the first filed version is preserved.'],
   ['Assistant on your own AI key', 'Planned, not started. It comes after the real screens work on your books. To decide: which provider, whether chats are kept, whether the accountant gets it.'],
