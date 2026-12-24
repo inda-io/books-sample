@@ -48,8 +48,8 @@ const ROAD = [
   ['done', 'Sample screens', 'Online, ready to try'],
   ['done', 'Database and API', 'First version built'],
   ['done', 'API catches up', 'Does what the sample does, tested on made-up data'],
-  ['next', 'Real screens', 'The daily screens, Settings, the accountant’s tools and Reports work. Tax comes next'],
-  ['', 'Your own books', 'Read from Zoho, 2026–27'],
+  ['done', 'Real screens', 'Dashboard, the daily screens, Settings, the accountant’s tools and Reports work. Tax comes later'],
+  ['next', 'Your own books', 'Reading from Zoho is built. Next: put the app online, then connect your Zoho'],
   ['', 'Run beside Zoho', 'Until you, accountant and CA are happy']];
 const WAIT = [
   ['Try the sample screens', '<a href="https://inda-io.github.io/books-sample/">inda-io.github.io/books-sample</a>. Especially Close a month, Correct an entry and credit notes. Say what isn’t straightforward.'],
@@ -86,7 +86,9 @@ const ASK = {
     ['From which dates did the 1%, 1.5%, 6% and 7.5% GST rates apply, and when did 28% fully end?', 'Not confirmed. A company can turn each one on.'],
     ['If an audited year has the right amount under the wrong account, is a journal in the current year the right fix?', 'That is the only way Books allows, as an audited year can’t change.']]};
 const BUILD = [
-  ['Real screens', 'Accounts, Add a statement, Invoices with quotes and orders, Bills with purchase orders, and under Manage: Settings, connecting Zoho, reports, closing and reopening months, correcting an entry and journals. They run on the API and do the same as the sample. Next is Tax. Connecting Zoho has been tried with a stand-in only; reading its records and comparing in Reports come later.'],
+  ['Real screens', 'Accounts, Add a statement, Invoices with quotes and orders, Bills with purchase orders, and under Manage: Settings, connecting Zoho, reports, closing and reopening months, correcting an entry and journals. They run on the API and do the same as the sample. Tax comes later.'],
+  ['Dashboard', 'Opens first. Revenue, receivables, expenses, gross margin and EBIT, for a year, quarter or month.'],
+  ['Read from Zoho', 'Reads 2026–27, makes the books from it and compares every account with Zoho’s own reports. Tried on made-up data only. Whether Zoho’s balance sheet comes as expected shows only with the real Zoho.'],
   ['Sign-in', 'Works with the real Inda on a developer’s computer. Signing out there is still to be tried, and so is a second person.'],
   ['Invoice PDF', 'Its own button that downloads the file, apart from Print. Until then the real page saves a PDF through the browser’s print window.'],
   ['Real bank files', 'Excel, old and new, CSV and web pages named .xls can be read. Only tried on made-up statements so far; PDF isn’t read.']];
