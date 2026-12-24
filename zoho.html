@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zoho Books – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css?v=a03d3f2e">
+</head>
+<body>
+<main id="app" v-cloak><template v-if="d">
+  <div class="head"><h1>Zoho Books</h1></div>
+  <p class="said" role="status">{{ said }}</p>
+  <template v-if="d.connected && !form">
+      <p class="lead">Connected to <strong>{{ d.connected.organization }}</strong> by {{ d.connected.by }} on {{ longDay(d.connected.since) }}. Books can read it and can’t change anything there.</p>
+      <div class="acts"><button type="button" class="second" @click="ask">Check the connection</button><button type="button" class="quiet" @click="open">Replace the keys</button><button type="button" class="quiet" @click="$refs.box.showModal()">Disconnect</button></div>
+  </template>
+  <template v-else>
+    <p class="lead" v-if="form && d.connected">Make new keys in Zoho and paste them here. The old ones are deleted once the new ones work.</p>
+    <p class="lead" v-else>Connect your own Zoho Books, so its figures can be compared with these. Books can only read there. You don’t need Zoho to use Books.</p>
+    <h2 class="group">In Zoho</h2>
+    <ol class="how">
+      <li>Open <a href="https://api-console.zoho.in/" target="_blank" rel="noopener noreferrer">Zoho’s API console</a>, signed in as someone who can open your organisation in Zoho Books.</li>
+      <li>Add a client and choose <strong>Self Client</strong>. Zoho shows its client ID and client secret under <strong>Client Secret</strong>.</li>
+      <li>Under <strong>Generate Code</strong>, paste this as the scope, and choose the longest time. It allows reading only.
+        <span class="paste"><code><template v-for="(x, i) in d.access.split(',')">{{ i ? ',' : '' }}<wbr>{{ x }}</template></code><button type="button" class="second" @click="copy">{{ copied ? 'Copied' : 'Copy' }}</button></span></li>
+      <li>Choose your Zoho Books organisation if it asks, and create the code. Paste it here before it runs out.</li></ol>
+    <h2 class="group">Here</h2>
+    <p class="note">This is a sample. The keys below are made up, nothing is sent to Zoho, and real keys can’t be entered.</p>
+    <form class="set one" autocomplete="off" @submit.prevent="connect"><div class="fields">
+      <label class="wide">Client ID<input :value="keys.clientId" disabled autocomplete="off" spellcheck="false"></label>
+      <label class="wide">Client secret<input type="password" :value="keys.clientSecret" disabled autocomplete="new-password"></label>
+      <label class="wide">Code<input :value="keys.code" disabled autocomplete="off" spellcheck="false"></label></div>
+      <p class="hint">The keys are stored encrypted, for this company only. No one can see them again, here or anywhere else in Books.</p>
+      <div class="acts"><button class="main">{{ d.connected ? 'Replace the keys' : 'Connect' }}</button><button type="button" v-if="d.connected" class="quiet" @click="close">Cancel</button></div>
+    </form>
+  </template>
+  <dialog ref="box" class="sheet" aria-labelledby="gone"><form class="paper" @submit.prevent="disconnect"><h2 id="gone">Disconnect Zoho?</h2>
+    <p>The saved keys are deleted, and Books can no longer read your Zoho. Nothing changes in Zoho or in these books.</p>
+    <div class="acts"><button class="main">Disconnect</button><button type="button" class="quiet" @click="$refs.box.close()">Cancel</button></div></form></dialog>
+</template></main>
+<script src="lib/vue-3.5.13.js?v=a03d3f2e"></script>
+<script src="js/data.js?v=a03d3f2e"></script>
+<script src="js/engine.js?v=a03d3f2e"></script>
+<script src="js/invoicing.js?v=a03d3f2e"></script>
+<script src="js/deals.js?v=a03d3f2e"></script>
+<script src="js/api.js?v=a03d3f2e"></script>
+<script src="js/layout.js?v=a03d3f2e"></script>
+<script src="js/zoho.js?v=a03d3f2e"></script>
+</body>
+</html>

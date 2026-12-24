@@ -491,6 +491,10 @@
       s.openers.push({ id: 'u' + Date.now(), name, phone }); B.stamp(s, `Let ${name} open the books`);
       return done({ ok: true });
     },
+    /* The keys themselves are never kept, not even here: only what the real page may show. */
+    zoho: () => done(s.zoho ? copy(s.zoho) : null),
+    connectZoho() { const again = !!s.zoho; s.zoho = { organization: 'Sample Company (made up)', by: s.openers.find(p => p.you).name, since: s.today }; B.stamp(s, again ? 'Replaced the keys for Zoho' : `Connected Zoho, ${s.zoho.organization}`); return done(true); },
+    dropZoho() { const was = s.zoho; delete s.zoho; if (was) B.stamp(s, `Disconnected Zoho, ${was.organization}`); return done(true); },
     dropOpener(id) { const p = s.openers.find(x => x.id === id); if (!p || p.you) return done({ wrong: true }); s.openers = s.openers.filter(x => x !== p); B.stamp(s, `${p.name} can no longer open the books`); return done(true); },
     /* ---- the accountant's tools ---- */
     closing() {
