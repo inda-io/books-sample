@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoices – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <template v-if="step === 'list' && all">
+    <div class="head"><h1>Invoices</h1>
+      <dl class="tally"><div><dt>Customers owe you</dt><dd>{{ money(all.sums.due) }}</dd></div><div v-if="all.sums.back"><dt>To give back</dt><dd>{{ money(all.sums.back) }}</dd></div><div v-if="all.sums.advance"><dt>Paid in advance</dt><dd>{{ money(all.sums.advance) }}</dd></div><div v-if="all.sums.late" class="uneven"><dt>Late</dt><dd>{{ money(all.sums.late) }}</dd></div></dl>
+      <a class="main" href="invoices.html?new">New invoice</a></div>
+    <p class="wait" v-if="all.sums.seen">{{ all.sums.seen }} {{ all.sums.seen === 1 ? 'invoice looks' : 'invoices look' }} paid, but the money isn’t matched yet. <a :href="'accounts.html?p=' + key">Go to Accounts</a></p>
+    <div class="tabs" role="group" aria-label="Show">
+      <button type="button" v-for="[k, t] in [['unpaid', 'Not paid, any month'], ['drafts', 'Drafts' + (all.drafts.length ? ' (' + all.drafts.length + ')' : '')], ['rows', 'All in ' + label]]" :aria-pressed="show === k" @click="show = k">{{ t }}</button></div>
+    <p class="said" role="status">{{ said }}</p>
+    <table class="list papers" v-if="show === 'drafts' && all.drafts.length"><thead><tr><th>Customer</th><th>What for</th><th class="n">Total</th><th></th></tr></thead><tbody>
+      <tr v-for="d in all.drafts"><th><a :href="'invoices.html?draft=' + d.id">{{ d.who || 'No customer yet' }}</a></th><td>{{ d.what }}</td><td class="n">{{ money(d.total) }}</td><td class="n"><button type="button" class="quiet" @click="drop(d.id)">Throw away</button></td></tr></tbody></table>
+    <table class="list papers" v-else-if="show !== 'drafts' && all[show].length"><thead><tr><th>Customer</th><th>Invoice</th><th>Payment</th><th class="n">Total</th><th class="n">Still due</th></tr></thead><tbody>
+      <tr v-for="e in all[show]" :key="e.id"><th><a :href="'invoices.html?id=' + e.id">{{ e.who }}</a></th><td>{{ e.no }}, {{ day(e.date) }}</td><td :class="'st-' + e.state">{{ status(e) }}</td><td class="n" data-label="Total">{{ money(e.total) }}</td><td class="n" data-label="Due"><b v-if="e.balance > 0">{{ money(e.balance) }}</b><template v-else-if="e.balance">{{ money(-e.balance) }} back</template><template v-else>{{ money(0) }}</template></td></tr></tbody></table>
+    <p v-else>{{ { unpaid: 'Every invoice is paid.', drafts: 'No drafts. An invoice you start is kept here until you send it.', rows: 'No invoices in ' + label + '.' }[show] }}</p>
+  </template>
+
+  <template v-if="step === 'edit' && d && q">
+    <div class="head noprint"><h1>{{ d.from ? 'Invoice for a sale in your book' : 'New invoice' }}</h1><p class="waiting" role="status">{{ said }}</p></div>
+    <div class="desk">
+      <form class="doc" @submit.prevent @change="keep" aria-label="Invoice">
+        <div class="from"><div><strong>{{ us.name }}</strong><span>{{ us.address }}</span><span>GST number {{ us.gstin }}</span></div><h2>Tax invoice</h2></div>
+        <div class="fields top">
+          <label :class="{ bad: bad('who') }">For<input v-model="d.who" list="customers" placeholder="Customer’s name" @input="quote" @change="pickPerson"></label>
+          <label :class="{ bad: bad('date') }">Date<input type="date" v-model="d.date" :min="q.first" @input="quote"></label>
+          <label>Pay within<select v-model.number="d.terms" @change="quote"><option :value="0">Straight away</option><option v-for="n in terms" :value="n">{{ n }} days</option></select></label>
+        </div>
+        <template v-if="d.who">
+          <p class="known" v-if="known && !details">{{ [d.person.address, d.person.gstin ? 'GST number ' + d.person.gstin : 'Not registered for GST'].filter(Boolean).join('. ') }} <button type="button" class="quiet" @click="details = true">Change</button></p>
+          <div class="fields" v-else>
+            <label :class="{ bad: bad('gstin') }">Their GST number, if they have one<input v-model="d.person.gstin" maxlength="20" autocapitalize="characters" @input="quote"></label>
+            <label v-if="!d.person.gstin" :class="{ bad: bad('state') }">Their state<select v-model="d.person.state" @change="quote"><option value="" disabled>Choose a state</option><option v-for="[k, n] in states" :value="k">{{ n }}</option></select></label>
+            <label v-else>Their state<input disabled :value="q.state ? names[q.state] : 'From the GST number'"></label>
+            <label :class="{ bad: bad('address') }">Address<input v-model="d.person.address" @input="quote"></label>
+            <label>Email<input type="email" v-model="d.person.email"></label>
+          </div>
+        </template>
+
+        <div class="items">
+          <div class="item names" aria-hidden="true"><span>What you sold</span><span>HSN or SAC</span><span class="n">Quantity</span><span class="n">Price each</span><span>GST</span><span class="n">Amount</span><span></span></div>
+          <div class="item" v-for="(l, i) in d.lines">
+            <label :class="{ bad: bad('what') && !l.what }"><span>What you sold</span><input v-model="l.what" list="things" placeholder="Such as Brochure design" @input="quote" @change="pickThing(l)"></label>
+            <label :class="{ bad: bad('code') && !l.code }"><span>HSN or SAC</span><input v-model="l.code" inputmode="numeric" maxlength="8" @input="quote"></label>
+            <label><span>Quantity</span><input class="n" v-model="l.qty" inputmode="decimal" @input="quote"></label>
+            <label :class="{ bad: bad('price') && !l.price }"><span>Price each</span><input class="n" v-model="l.price" inputmode="decimal" placeholder="0" @input="quote"></label>
+            <label><span>GST</span><select v-model.number="l.rate" @change="quote"><option v-for="n in withRate(lists.rates, l.rate)" :value="n">{{ n }}%</option></select></label>
+            <b class="n">{{ money(q.items[i] ? q.items[i].amt : 0) }}</b>
+            <button type="button" class="quiet" :disabled="d.lines.length === 1" :aria-label="'Remove line ' + (i + 1)" @click="d.lines.splice(i, 1); quote(); keep()">Remove</button>
+          </div>
+        </div>
+        <button type="button" class="quiet" @click="addLine">Add a line</button>
+        <dl class="sums"><div><dt>Before GST</dt><dd>{{ money(q.base) }}</dd></div><div v-for="t in q.taxes"><dt>{{ t.name }}</dt><dd>{{ money(t.amt) }}</dd></div><div class="total"><dt>Total</dt><dd>{{ money(q.total) }}</dd></div></dl>
+      </form>
+
+      <aside class="beside">
+        <h2>{{ q.no }}</h2>
+        <p>It gets this number when you send it. Pay by {{ q.due ? long(q.due) : '' }}.</p>
+        <p v-if="q.expect" class="note">{{ d.who }} usually deducts {{ q.expect.rate }}% TDS. Expect <b>{{ money(q.expect.amt) }}</b> in the bank and {{ money(q.expect.tds) }} towards your income tax.</p>
+        <div class="trouble" role="alert" v-if="tried && q.wrong.length"><strong>Before you send it</strong><ul><li v-for="w in q.wrong">{{ w[1] }}</li></ul></div>
+        <div class="acts" v-if="!sending"><button type="button" class="main" @click="ask">Send</button><button type="button" class="quiet" @click="leave">Finish later</button></div>
+        <sender v-else :to="d.person.email" :text="message" :button="'Send ' + q.no" @send="send" @back="sending = false"></sender>
+      </aside>
+    </div>
+    <datalist id="customers"><option v-for="c in lists.customers" :value="c"></option></datalist>
+    <datalist id="things"><option v-for="t in lists.things" :value="t.what"></option></datalist>
+  </template>
+
+  <template v-if="step === 'view'">
+    <template v-if="!e"><h1>There’s no such invoice</h1><p class="acts"><a class="main" href="invoices.html">See all invoices</a></p></template>
+    <template v-else>
+    <div class="head noprint"><h1>{{ e.no }} for {{ e.who }}</h1><a class="second" :href="'invoices.html?copy=' + e.id">Make another like this</a></div>
+    <div class="desk">
+      <article class="doc">
+        <div class="from"><div><strong>{{ e.seller.name }}</strong><span>{{ e.seller.address }}</span><span>GST number {{ e.seller.gstin }}</span></div><h2>Tax invoice</h2></div>
+        <div class="to"><div><small>For</small><strong>{{ e.buyer.name || e.who }}</strong><span>{{ e.buyer.address }}</span><span v-if="e.buyer.gstin">GST number {{ e.buyer.gstin }}</span><span v-if="e.stateName">Place of supply: {{ e.stateName }}</span></div>
+          <dl class="facts"><div><dt>Invoice</dt><dd>{{ e.no }}</dd></div><div><dt>Date</dt><dd>{{ longDay(e.date) }}</dd></div><div><dt>Pay by</dt><dd>{{ longDay(e.due) }}</dd></div></dl></div>
+        <table class="lines-table"><thead><tr><th>What</th><th>HSN or SAC</th><th class="n">Quantity</th><th class="n">Price each</th><th class="n">GST</th><th class="n">Amount</th></tr></thead><tbody>
+          <tr v-for="i in e.items"><td>{{ i.what }}</td><td data-label="HSN or SAC">{{ i.code }}</td><td class="n" data-label="Quantity">{{ i.qty }}</td><td class="n" data-label="Price">{{ money(i.price) }}</td><td class="n" data-label="GST">{{ i.rate }}%</td><td class="n amt">{{ money(i.amt) }}</td></tr></tbody></table>
+        <dl class="sums"><div><dt>Before GST</dt><dd>{{ money(e.base) }}</dd></div><div v-for="t in e.taxes"><dt>{{ t.name }}</dt><dd>{{ money(t.amt) }}</dd></div><div class="total"><dt>Total</dt><dd>{{ money(e.total) }}</dd></div></dl>
+        <p class="words">{{ e.words }}</p>
+        <div class="foot"><div><small>Pay to</small><span v-if="e.seller.upi">UPI {{ e.seller.upi }}</span><span v-if="e.seller.bank">Account {{ e.seller.bank }}<template v-if="e.seller.ifsc">, IFSC {{ e.seller.ifsc }}</template></span></div><div class="sign"><span>For {{ e.seller.name }}</span><small>Authorised signatory</small></div></div>
+      </article>
+
+      <aside class="beside">
+        <h2 :class="'st-' + e.state">{{ status(e) }}</h2>
+        <p class="said" role="status">{{ said }}</p>
+        <p v-if="e.state === 'seen'" class="note">Match it on Accounts and this invoice closes by itself. <a :href="'accounts.html?p=' + e.at.date.slice(0, 7) + '&a=' + e.at.acct">Go to the line</a></p>
+        <dl class="sums"><div><dt>Total</dt><dd>{{ money(e.total) }}</dd></div>
+          <div v-for="a in e.adj" class="added"><dt>{{ a.label }}<small v-if="a.why">{{ a.why }}</small></dt><dd>{{ money(-a.amt) }}</dd></div>
+          <div v-for="p in e.paid"><dt>Received {{ day(p.date) }}{{ p.acct === 'cash' ? ', cash' : '' }}</dt><dd>{{ money(-p.amt) }}</dd></div>
+          <template v-if="e.balance < 0"><div class="total" v-if="e.over.refund"><dt>To give back</dt><dd>{{ money(e.over.refund) }}</dd></div><div class="total" v-if="e.over.advance"><dt>Paid in advance</dt><dd>{{ money(e.over.advance) }}</dd></div></template><div v-else class="total" :class="{ clear: !e.balance }"><dt>Still due</dt><dd>{{ money(e.balance) }}</dd></div></dl>
+        <p class="hint" v-if="e.audited">This year is audited, so the invoice is final. Use a credit note for any change.</p>
+        <p class="note" v-if="e.balance < 0 && !mode">{{ e.over.refund ? 'Pay it back from your bank.' : 'They paid more than the invoice. If you pay it back, do it from your bank.' }} The payment matches this invoice when you add the statement.</p>
+        <p v-if="e.expect && e.state !== 'seen'" class="note">{{ e.who }} usually deducts {{ e.expect.rate }}% TDS, so expect {{ money(e.expect.amt) }}.</p>
+        <template v-if="!mode">
+          <div class="acts"><button type="button" class="main" v-if="e.state === 'late'" @click="mode = 'send'">Send a reminder</button><button type="button" class="second" v-else @click="mode = 'send'">Send again</button><button type="button" class="second" @click="print">Print or save PDF</button></div>
+          <div class="acts" v-if="e.balance > 0 && e.state !== 'seen'"><button type="button" class="quiet" @click="mode = 'cash'">Paid in cash</button><button type="button" class="quiet" @click="startCredit">Reduce or cancel</button></div>
+          <div class="acts" v-else-if="e.balance <= 0 && e.room > 0"><button type="button" class="quiet" @click="startCredit">Give a credit note</button><button v-if="e.balance < 0" type="button" class="quiet" @click="cash">Paid back in cash</button></div>
+          <p class="hint" v-for="x in e.sent">Sent {{ { email: 'by email', whatsapp: 'on WhatsApp', self: 'by hand' }[x.how] }} on {{ day(x.on) }}</p>
+        </template>
+        <sender v-if="mode === 'send'" :to="e.buyer.email" :text="message" :button="e.state === 'late' ? 'Send reminder' : 'Send again'" @send="resend" @back="mode = ''"></sender>
+        <div v-if="mode === 'cash'" class="ask-box"><p v-if="cashNote" class="trouble">{{ cashNote }}</p><template v-else><p>Did you receive {{ money(e.balance) }} in cash today?</p></template><div class="acts"><button v-if="!cashNote" type="button" class="main" @click="cash">Yes, add to cash</button><button type="button" class="quiet" @click="mode = ''">Back</button></div></div>
+        <form v-if="mode === 'credit'" class="ask-box" @submit.prevent="credit">
+          <p>A sent invoice is never changed or deleted. A credit note takes the amount off, with its GST.<template v-if="e.balance <= 0"> It’s already paid, so you will owe them the money back.</template></p>
+          <div class="fields"><label>Take off, including GST<input v-model="less.amt" inputmode="decimal"></label><label>Why<select v-model="less.why"><option v-for="w in ['Sent by mistake', 'Price agreed was lower', 'Goods returned', 'Work not done']">{{ w }}</option></select></label></div>
+          <p class="trouble" role="alert" v-if="less.wrong">{{ less.wrong }}</p>
+          <div class="acts"><button class="main">Make credit note</button><button type="button" class="quiet" @click="mode = ''">Back</button></div>
+        </form>
+      </aside>
+    </div>
+    </template>
+  </template>
+</main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/invoices.js"></script>
+</body>
+</html>

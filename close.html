@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Close a month – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak><template v-if="d">
+  <div class="head"><h1>Close a month</h1></div>
+  <p class="lead">Closing keeps a finished month from changing by accident, and turns its GST into one amount to pay. If something needs changing, reopen the month and close it again.</p>
+  <p class="said" role="status">{{ said }}</p>
+  <section class="closing-next" v-if="d.next.over">
+    <h2>{{ d.next.label }}</h2>
+    <template v-if="d.next.stop.length">
+      <div class="trouble" v-for="x in d.next.stop"><strong>{{ x.text }}</strong>{{ x.more }}<br v-if="x.to"><a v-if="x.to" class="second" :href="link(x)">{{ go[x.to] }}</a></div></template>
+    <template v-if="d.next.look.length"><h3>{{ d.next.stop.length ? 'Also worth a look' : 'Worth a look first' }}</h3>
+      <ul class="look"><li v-for="x in d.next.look">{{ x.text }} {{ x.more }} <a v-if="x.to" :href="link(x)">{{ go[x.to] }}</a></li></ul></template>
+    <p v-if="!d.next.stop.length">{{ d.next.gst < 0 ? money(-d.next.gst) + ' of GST credit will carry forward.' : 'GST for the month will be ' + money(d.next.gst) + '.' }}</p>
+    <div class="acts"><button type="button" class="main" :disabled="!!d.next.stop.length" @click="close">Close {{ d.next.label }}</button></div>
+  </section>
+  <p v-else class="proof">Every month that is over is closed. {{ d.next.label }} can be closed once it ends.</p>
+
+  <h2 class="group">Months</h2>
+  <table class="list files"><thead><tr><th>Month</th><th>State</th><th class="n">Open lines</th><th class="n">GST</th><th></th></tr></thead><tbody>
+    <tr v-for="m in months"><th>{{ m.label }}</th><td :class="{ tick: m.state === 'closed' }">{{ m.audited ? 'Audited' : m.state === 'closed' ? 'Closed' : m.again ? 'Reopened' : m.over ? 'Open' : 'Not over yet' }}</td><td class="n" data-label="Open lines">{{ m.open }}</td><td class="n" data-label="GST">{{ money(m.gst) }}</td><td class="n"><button v-if="m.can" type="button" class="quiet" @click="ask(m)">Reopen</button></td></tr></tbody></table>
+  <p class="hint">Months close in order. Any closed month can be reopened by itself, until its year is audited.</p>
+  <h2 class="group">Audited year</h2>
+  <p class="lead">Once your auditor has signed the year, mark it as audited. From then on nothing in it can change or be reopened. Later changes come as credit notes, to a customer or from a supplier, in the current year.</p>
+  <div class="acts"><button type="button" class="second" v-if="d.year.ready" @click="by = ''; wrong = ''; $refs.final.showModal()">Mark {{ d.year.label }} as audited</button><p class="hint" v-else>{{ d.year.label }} can be marked once every month up to March is closed.</p></div>
+  <dialog ref="final" class="sheet" aria-labelledby="final"><form class="paper set" @submit.prevent="audit"><h2 id="final">Mark {{ d.year.label }} as audited?</h2>
+    <p>This can’t be undone. No one can reopen the year, not even your accountant.</p>
+    <div class="fields"><label :class="{ bad: wrong }">Audited by<input v-model="by"><em v-if="wrong">{{ wrong }}</em></label></div>
+    <div class="acts"><button class="main">Mark as audited</button><button type="button" class="quiet" @click="$refs.final.close()">Cancel</button></div></form></dialog>
+  <dialog ref="box" class="sheet" aria-labelledby="reopen"><form class="paper set" @submit.prevent="reopen"><h2 id="reopen">Reopen {{ at && at.label }}</h2>
+    <p>Its figures can change again, and the other months stay closed. If its GST return is already filed, a correction in an open month is usually better.</p>
+    <div class="fields"><label :class="{ bad: wrong }">Why<input v-model="why"><em v-if="wrong">{{ wrong }}</em></label></div>
+    <div class="acts"><button class="main">Reopen</button><button type="button" class="quiet" @click="$refs.box.close()">Cancel</button></div></form></dialog>
+</template></main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/close.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <div class="head">
+    <h1>Book for {{ label }}</h1>
+    <dl class="tally">
+      <div><dt>Earned, before GST</dt><dd>{{ money(sums.earn) }}</dd></div>
+      <div><dt>Spent, before GST</dt><dd>{{ money(sums.spend) }}</dd></div>
+    </dl>
+  </div>
+  <div class="tools">
+    <div class="tabs" role="group" aria-label="Show">
+      <button type="button" v-for="[k, t] in [['all', 'Everything'], ['earn', 'Earn'], ['spend', 'Spend'], ['move', 'Move'], ['due', 'Not settled, any month']]" :aria-pressed="show === k" @click="show = k">{{ t }}</button>
+    </div>
+    <label class="pick">Account <select v-model="acct"><option value="all">All accounts</option><option v-for="a in accounts" :value="a.id">{{ a.name }}</option></select></label>
+  </div>
+  <div>
+    <p class="keys">Type in the last row and press Enter. You can also paste rows from Excel there.</p>
+  </div>
+  <p class="said" role="status">{{ said }}</p>
+  <div class="gridwrap">
+    <table class="grid">
+      <thead><tr><th>Date</th><th>Type</th><th>Who</th><th>What for</th><th class="n">Amount</th><th class="n">GST</th><th class="n">Total</th><th class="n">TDS and fees</th><th class="n">Paid</th><th>Account</th><th class="n">Still due</th><th>Bill</th></tr></thead>
+      <tbody>
+        <tr v-for="r in list" :key="r.id">
+          <td>{{ day(r.date) }}</td>
+          <td><span class="kind" :class="r.kind">{{ { earn: 'Earn', spend: 'Spend', move: 'Move' }[r.kind] }}</span></td>
+          <td v-if="r.kind === 'move'" colspan="2">{{ r.label }}</td>
+          <template v-else>
+            <td class="cell"><input :value="r.who" :disabled="r.locked || r.closed" aria-label="Who" @change="change(r, 'who', $event.target.value)"></td>
+            <td class="cell"><input :value="r.what" :disabled="r.closed" aria-label="What for" list="cats" @change="change(r, 'what', $event.target.value)"></td>
+          </template>
+          <td class="cell n"><input :value="plain(r.base)" :disabled="r.locked || r.closed" aria-label="Amount" inputmode="decimal" @change="paise($event.target.value) > 0 ? change(r, 'base', paise($event.target.value)) : $event.target.value = plain(r.base)"></td>
+          <td class="cell n"><select v-if="r.kind !== 'move'" :value="r.rate" :disabled="r.locked || r.closed" aria-label="GST" @change="change(r, 'rate', +$event.target.value)"><option v-if="r.rate === null" :value="null">Mixed</option><option v-for="n in withRate(rates, r.rate)" :value="n">{{ n }}%</option></select></td>
+          <td class="n">{{ plain(r.total) }}</td>
+          <td class="n added">{{ r.less < 0 ? '−' : '' }}{{ plain(r.less) }}</td>
+          <td class="n">{{ plain(r.paidSum) }}</td><td class="where">{{ r.where }}</td>
+          <td class="n" :class="{ due: r.balance }"><template v-if="r.balance">{{ r.kind === 'move' ? 'On its way' : plain(r.balance) }}</template><span v-else class="tick">Settled</span></td>
+          <td><button v-if="r.kind !== 'move' && (r.no || r.bill)" type="button" class="quiet" @click="sheet = r.id">{{ r.no || 'Open' }}</button><a v-else-if="r.kind === 'spend'" class="quiet warn" :href="'bills.html?for=' + r.id" title="Add the bill for this">Missing</a><a v-else-if="r.kind === 'earn' && r.what !== 'Interest'" class="quiet" :href="'invoices.html?from=' + r.id">Make invoice</a></td>
+        </tr>
+        <tr class="fresh" v-if="fresh" @keydown.enter.prevent="add" @paste="paste">
+          <td class="cell"><input ref="first" type="date" v-model="fresh.date" aria-label="Date"></td>
+          <td class="cell"><select v-model="fresh.kind" @change="fresh.what = ''" aria-label="Type"><option value="earn">Earn</option><option value="spend">Spend</option><option value="move">Move</option></select></td>
+          <td class="cell"><input v-model="fresh.who" :disabled="fresh.kind === 'move'" list="people" placeholder="Who" aria-label="Who"></td>
+          <td class="cell"><select v-if="fresh.kind === 'move'" v-model="fresh.what" aria-label="What moved"><option value="" disabled>What moved</option><option v-for="m in moves">{{ m }}</option></select><input v-else v-model="fresh.what" :list="fresh.kind === 'spend' ? 'cats' : null" placeholder="What for" aria-label="What for"></td>
+          <td class="cell n"><input v-model="fresh.amt" inputmode="decimal" placeholder="0" aria-label="Amount before GST"></td>
+          <td class="cell n"><select v-model.number="fresh.rate" :disabled="fresh.kind === 'move'" aria-label="GST"><option v-for="n in rates" :value="n">{{ n }}%</option></select></td>
+          <td class="n">{{ plain(freshTotal) }}</td>
+          <td></td>
+          <td colspan="3"><label class="check" v-if="fresh.kind !== 'move'"><input type="checkbox" v-model="fresh.cash"> Paid in cash</label></td>
+          <td><button type="button" class="main small" :disabled="!ready" @click="add">Add</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">Invoices you have sent, bills with details and rows matched to the bank are locked, and so is everything in a closed month. To change a matched row, undo its match on the Accounts page.</p>
+  <datalist id="cats"><option v-for="c in cats" :value="c"></option></datalist>
+  <datalist id="people"><option v-for="p in people" :value="p"></option></datalist>
+  <invoice-sheet v-if="sheet" :id="sheet" @close="sheet = null"></invoice-sheet>
+</main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/book.js"></script>
+</body>
+</html>

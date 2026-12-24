@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tax – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <template v-if="t">
+  <div class="head"><h1>Tax for {{ t.label }}</h1></div>
+  <p class="wait" v-if="openLines">{{ openLines }} statement {{ openLines === 1 ? 'line is' : 'lines are' }} still open, so these amounts can change. <a :href="'accounts.html?p=' + key">Go to Accounts</a></p>
+  <p class="said" role="status">{{ said }}</p>
+
+  <section class="tax" v-if="m">
+    <div><h2>Pay to the government</h2><p>For sales and purchases in {{ m.label }}<template v-if="!m.over"> so far. The month isn’t over</template>.</p></div>
+    <table class="list"><tbody>
+      <tr><th>TDS you deducted from others</th><td :class="{ tick: m.tdsPaid }">{{ m.tds ? m.tdsDue : 'Nothing to pay' }}</td><td class="n big">{{ money(m.tds) }}</td></tr>
+      <tr><th>GST</th><td :class="{ tick: m.gstPaid }">{{ m.gst > 0 ? m.gstDue : 'Nothing to pay' }}</td><td class="n big">{{ money(m.gst) }}</td></tr>
+      <tr class="sub"><th>GST you collected on sales</th><td></td><td class="n">{{ money(m.collected) }}</td></tr>
+      <tr class="sub"><th>Less GST you paid on purchases</th><td>{{ m.gstPaid ? '' : m.check }}</td><td class="n">{{ money(-m.purchases) }}</td></tr>
+    </tbody></table>
+  </section>
+  <section class="tax" v-else>
+    <div><h2>Pay to the government</h2><p>Choose a month to see how its GST was worked out.</p></div>
+    <table class="list byMonth"><thead><tr><th>Month</th><th class="n">TDS</th><th></th><th class="n">GST</th><th></th></tr></thead><tbody>
+      <tr v-for="x in t.months"><th><button type="button" class="quiet" @click="month(x.key)">{{ x.label }}</button></th><td class="n" data-label="TDS">{{ money(x.tds) }}</td><td :class="{ tick: x.tdsPaid }">{{ x.tds ? x.tdsDue : '' }}</td><td class="n" data-label="GST">{{ money(x.gst) }}</td><td :class="{ tick: x.gstPaid }">{{ x.gst > 0 ? x.gstDue : '' }}</td></tr>
+    </tbody></table>
+  </section>
+
+  <section class="tax" v-if="t.missing.length">
+    <div><h2>Bills to find</h2><p>Without a GST bill you can’t claim back any GST in the price.</p></div>
+    <table class="list"><tbody>
+      <tr v-for="e in t.missing"><th>{{ e.who }}</th><td>{{ e.what }}, {{ day(e.date) }}</td><td class="n">{{ money(e.total) }}</td><td class="n"><a class="second" :href="'bills.html?for=' + e.id">Add the bill</a></td></tr>
+    </tbody></table>
+  </section>
+
+  <section class="tax">
+    <div><h2>TDS your customers deducted</h2><p>Since April. This is your money, held against your income tax. It counts only once the customer reports it.</p></div>
+    <p v-if="!t.tds.length">No customer has deducted TDS yet.</p>
+    <div v-else>
+      <div class="strip" role="img" :aria-label="money(tdsSeen) + ' reported of ' + money(tdsAll)"><span class="paid" :style="{ flexGrow: tdsSeen }">Reported {{ money(tdsSeen) }}</span><span class="missing" :style="{ flexGrow: tdsAll - tdsSeen }"></span></div>
+      <p class="strip-note"><i></i>Not reported yet {{ money(tdsAll - tdsSeen) }}</p>
+      <table class="list"><thead><tr><th>Customer</th><th class="n">Deducted</th><th class="n">Reported</th><th></th></tr></thead><tbody>
+        <tr v-for="x in t.tds"><th>{{ x.who }}</th><td class="n" data-label="Deducted">{{ money(x.amt) }}</td><td class="n" data-label="Reported">{{ money(x.seen) }}</td><td class="n"><button v-if="x.seen < x.amt" type="button" class="second" @click="remind(x)">Copy reminder</button><span v-else class="tick">All reported</span></td></tr>
+      </tbody></table>
+    </div>
+  </section>
+  </template>
+</main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/tax.js"></script>
+</body>
+</html>

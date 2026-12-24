@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Journals – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak><template v-if="d">
+  <div class="head"><h1>{{ f ? 'New journal' : 'Journals' }}</h1><button v-if="!f" type="button" class="main" @click="begin()">New journal</button></div>
+  <p class="said" role="status">{{ said }}</p>
+  <form v-if="f" class="set" @submit.prevent="post">
+    <div class="tools"><div class="tabs" role="group" aria-label="Start from"><button type="button" v-for="(k, name) in kinds" :aria-pressed="kind === name" @click="begin(name)">{{ name }}</button></div></div>
+    <div class="fields"><label :class="{ bad: why('date') }">Date<input type="date" v-model="f.date" :min="d.first" :max="d.today"><em v-if="why('date')">{{ why('date') }}</em></label>
+      <label class="wide" :class="{ bad: why('text') }">What it is for<input v-model="f.text" :placeholder="kinds[kind].hint"><em v-if="why('text')">{{ why('text') }}</em></label></div>
+    <div class="gridwrap entry"><table class="grid"><thead><tr><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead>
+      <tbody><tr v-for="(r, i) in f.rows"><td class="cell"><select v-model="r.acct" :aria-label="'Account, row ' + (i + 1)" @change="grow"><option value="">Choose an account</option><optgroup v-for="k in d.kinds" :label="k"><option v-for="c in d.chart.filter(c => c.kind === k)" :value="c.name">{{ c.name }}</option></optgroup></select></td>
+        <td class="cell n"><input v-model="r.dr" inputmode="decimal" :aria-label="'Debit, row ' + (i + 1)" @input="r.cr = ''; grow()"></td><td class="cell n"><input v-model="r.cr" inputmode="decimal" :aria-label="'Credit, row ' + (i + 1)" @input="r.dr = ''; grow()"></td></tr></tbody>
+      <tfoot><tr><td>{{ off ? money(Math.abs(off)) + (off > 0 ? ' more debit than credit' : ' more credit than debit') : dr ? 'Balanced' : 'Total' }}</td><td class="n">{{ plain(dr) || '0' }}</td><td class="n">{{ plain(cr) || '0' }}</td></tr></tfoot></table></div>
+    <p class="trouble" role="alert" v-if="why('rows')">{{ why('rows') }}</p>
+    <label class="check"><input type="checkbox" v-model="f.back"> Take it back on the first of the next month</label>
+    <p class="hint">Use that for a cost counted before its bill comes. Banks, cards, cash and what people owe aren’t in the list, because only a statement line or an entry can change them.</p>
+    <div class="acts"><button class="main">Post journal</button><button type="button" class="quiet" @click="f = null">Cancel</button><button type="button" class="quiet far" @click="head = { name: '', kind: d.kinds[1], wrong: '' }; $nextTick(() => $refs.box.showModal())">Add an account</button></div>
+  </form>
+  <template v-else>
+    <div class="gridwrap" v-if="d.list.length"><table class="grid read journal"><thead><tr><th>Date</th><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead>
+      <tbody v-for="j in d.list" :id="j.id"><tr class="first"><td>{{ day(j.date) }}</td><td><strong>{{ j.id }}, {{ j.text }}</strong><small v-if="j.later"> Counts from {{ longDay(j.date) }}.</small></td><td class="n" colspan="2"><span v-if="j.reversed">Reversed by {{ j.reversed }}</span><a v-else-if="j.fixes" :href="'fix.html?id=' + j.fixes">Open the entry</a><button v-else-if="!j.reverses" type="button" class="quiet" @click="reverse(j)">Reverse</button></td></tr>
+        <tr v-for="r in j.rows"><td></td><td :class="{ credit: r[1] < 0 }">{{ r[0] }}</td><td class="n">{{ r[1] > 0 ? plain(r[1]) : '' }}</td><td class="n">{{ r[1] < 0 ? plain(r[1]) : '' }}</td></tr></tbody></table></div>
+    <p v-else>No journals yet. Most books need only a few each year, such as depreciation.</p>
+    <p class="hint">A posted journal never changes. Reverse it and post the right one.</p>
+  </template>
+  <dialog ref="box" class="sheet" aria-labelledby="newhead" @close="head = null"><form v-if="head" class="paper set" @submit.prevent="addHead"><h2 id="newhead">Add an account</h2>
+    <div class="fields"><label :class="{ bad: head.wrong }">Name<input v-model="head.name"><em v-if="head.wrong">{{ head.wrong }}</em></label><label>Kind<select v-model="head.kind"><option v-for="k in d.kinds">{{ k }}</option></select></label></div>
+    <div class="acts"><button class="main">Add</button><button type="button" class="quiet" @click="$refs.box.close()">Cancel</button></div></form></dialog>
+</template></main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/journals.js"></script>
+</body>
+</html>

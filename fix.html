@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Correct an entry – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <template v-if="!d && found">
+    <div class="head"><h1>Correct an entry</h1></div>
+    <p class="said" role="status">{{ said }}</p>
+    <label class="pick find">Find <input type="search" v-model="text" @input="look" placeholder="Name, number or amount"></label>
+    <table class="list files" v-if="found.rows.length"><thead><tr><th>Entry</th><th>Date</th><th>Account</th><th class="n">Total</th></tr></thead><tbody>
+      <tr v-for="e in found.rows"><th><a :href="'fix.html?id=' + e.id">{{ e.who || e.what }}{{ e.no ? ', ' + e.no : '' }}</a></th><td>{{ day(e.date) }}{{ e.closed ? ', closed' : '' }}</td><td>{{ e.head }}</td><td class="n" data-label="Total">{{ money(e.total) }}</td></tr></tbody></table>
+    <p v-else>Nothing matches “{{ text }}”.</p>
+    <p class="hint" v-if="found.total > found.rows.length">Showing {{ found.rows.length }} of {{ found.total }}. Type more to narrow it down.</p>
+  </template>
+  <template v-if="d">
+    <div class="head"><h1>{{ d.e.no || d.e.who || d.e.what }}, {{ money(d.e.total) }}</h1><a class="second" href="fix.html">Find another</a></div>
+    <p v-if="d.can.no" class="trouble">{{ d.can.no }}<br v-if="d.can.audited && (d.e.no || d.e.bill)"><a v-if="d.can.audited && (d.e.no || d.e.bill)" class="second" :href="(d.e.no ? 'invoices' : 'bills') + '.html?id=' + d.e.id">Open the {{ d.e.no ? 'invoice' : 'bill' }}</a></p>
+    <form v-else class="desk set" @submit.prevent="save"><div>
+      <p class="note" v-if="d.can.shut">{{ d.e.closed ? d.month + ' is closed, so the entry stays as it was.' : 'A journal already corrects this entry, so the entry stays as it was.' }} A journal dated today carries the difference.</p>
+      <div class="fields">
+        <label :class="{ bad: why('head') }">Account<select v-model="w.head" @change="look2"><optgroup v-for="k in d.kinds" :label="k"><option v-for="c in d.chart.filter(c => c.kind === k)" :value="c.name">{{ c.name }}</option></optgroup></select><em v-if="why('head')">{{ why('head') }}</em></label>
+        <label v-if="d.can.date" :class="{ bad: why('date') }">Date<input type="date" v-model="w.date" :max="d.today" @change="look2"><em v-if="why('date')">{{ why('date') }}</em></label>
+        <label v-if="d.can.gst">GST in the total<select v-model.number="w.rate" @change="look2"><option v-for="n in withRate(d.rates, w.rate)" :value="n">{{ n ? n + '%' : 'None' }}</option></select></label></div>
+      <label class="check" v-if="d.can.gst && w.rate"><input type="checkbox" v-model="w.claim" @change="look2"> Claim the GST back</label>
+      <p class="hint" v-if="d.can.gst && w.rate && w.claim">Only with a bill that shows the supplier’s GST number.</p>
+      <p class="hint" v-if="d.can.invoice">A sent invoice keeps its amount, date and GST. To reduce it, <a :href="'invoices.html?id=' + d.e.id">add a credit note</a>.</p>
+      <p class="hint" v-else-if="d.can.tds">TDS was kept back on this bill, and it stays the same here. To change the GST or the TDS, <a :href="'bills.html?id=' + d.e.id">open the bill</a>.</p>
+      <div class="fields"><label class="wide" :class="{ bad: why('why') }">Why<input v-model="reason" placeholder="Such as: it was a printer, not printing"><em v-if="why('why')">{{ why('why') }}</em></label></div>
+      <div class="acts"><button class="main" :disabled="!plan">{{ d.can.shut ? 'Post the correction' : 'Correct it' }}</button><a class="quiet" href="fix.html">Cancel</a></div>
+    </div>
+    <aside class="beside"><h2>{{ plan ? 'What will change' : 'As it stands' }}</h2>
+      <template v-if="plan"><template v-if="plan.out.length"><h3>Reversed</h3><div class="gridwrap"><table class="grid read journal"><tbody v-for="j in plan.out"><tr class="first"><td>{{ day(j.date) }}</td><td colspan="3"><strong>{{ j.text || 'The difference' }}</strong></td></tr><tr v-for="r in j.rows"><td></td><td :class="{ credit: r[1] < 0 }">{{ r[0] }}</td><td class="n">{{ r[1] > 0 ? plain(r[1]) : '' }}</td><td class="n">{{ r[1] < 0 ? plain(r[1]) : '' }}</td></tr></tbody></table></div><h3>Posted instead</h3></template>
+        <div class="gridwrap"><table class="grid read journal"><tbody v-for="j in plan.into"><tr class="first"><td>{{ day(j.date) }}</td><td colspan="3"><strong>{{ j.text || 'The difference' }}</strong></td></tr><tr v-for="r in j.rows"><td></td><td :class="{ credit: r[1] < 0 }">{{ r[0] }}</td><td class="n">{{ r[1] > 0 ? plain(r[1]) : '' }}</td><td class="n">{{ r[1] < 0 ? plain(r[1]) : '' }}</td></tr></tbody></table></div></template>
+      <div class="gridwrap" v-else><table class="grid read journal"><tbody v-for="j in d.posted"><tr class="first"><td>{{ day(j.date) }}</td><td colspan="3"><strong>{{ j.text || 'The difference' }}</strong></td></tr><tr v-for="r in j.rows"><td></td><td :class="{ credit: r[1] < 0 }">{{ r[0] }}</td><td class="n">{{ r[1] > 0 ? plain(r[1]) : '' }}</td><td class="n">{{ r[1] < 0 ? plain(r[1]) : '' }}</td></tr></tbody></table></div></aside></form>
+  </template>
+</main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/fix.js"></script>
+</body>
+</html>

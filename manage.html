@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <div class="head"><h1>Manage</h1></div>
+  <p class="said" role="status">{{ said }}</p>
+  <ul class="places">
+    <li><a :href="'tax.html?p=' + key">Tax</a><span>GST and TDS to pay, and TDS your customers deducted</span><b v-if="dues.length">{{ dues.length }} due</b></li>
+  </ul>
+  <h2 class="group">For your accountant</h2>
+  <ul class="places">
+    <li><a :href="'accountant.html?p=' + key">Reports</a><span>Trial balance, journal, comparison with Zoho and the change log</span></li>
+    <li><a href="close.html">Close a month</a><span>{{ closing.closed ? 'Closed up to ' + closing.closed : 'Nothing is closed yet' }}</span><b v-if="ready">{{ closing.next.label }} is ready</b></li>
+    <li><a href="fix.html">Correct an entry</a><span>Move it to another account, or change its date or GST</span></li>
+    <li><a href="journals.html">Journals</a><span>Depreciation, costs not billed yet and other entries made by hand</span></li>
+  </ul>
+  <h2 class="group">Settings</h2>
+  <ul class="places">
+    <li><a href="settings.html?show=company">Company details</a><span>Name, address, GST number and how your invoices are numbered</span></li>
+    <li><a href="settings.html?show=accounts">Bank accounts and cash</a><span>Add, rename or close an account</span></li>
+    <li><a href="settings.html?show=customers">Customers</a><span>GST numbers, addresses, days to pay and the TDS they deduct</span></li>
+    <li><a href="settings.html?show=suppliers">Suppliers</a><span>GST numbers and PANs, used for GST and TDS on their bills</span></li>
+    <li><a href="settings.html?show=gst">GST rates</a><span>Turn on the GST and IGST rates you use</span></li>
+    <li><a href="settings.html?show=items">What you sell</a><span>Items with their price, GST rate and HSN or SAC code</span></li>
+  </ul>
+  <h2 class="group">Statements you added</h2>
+  <table class="list" v-if="files.length"><thead><tr><th>File</th><th>Account</th><th>Dates</th><th class="n">Lines</th><th></th></tr></thead><tbody>
+    <tr v-for="i in files"><th>{{ i.file }}</th><td>{{ i.account }}</td><td>{{ i.from === i.to ? day(i.to) : day(i.from) + ' to ' + day(i.to) }}</td><td class="n" data-label="Lines">{{ i.lines }}</td><td class="n"><button type="button" class="quiet" @click="remove(i)">Remove</button></td></tr></tbody></table>
+  <p v-else>None yet. Add one from <a href="import.html">Add a statement</a>.</p>
+</main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/manage.js"></script>
+</body>
+</html>

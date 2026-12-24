@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accounts – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <div @keydown.down="$event.target.closest('select, input, dialog') || ($event.preventDefault(), step(1))" @keydown.up="$event.target.closest('select, input, dialog') || ($event.preventDefault(), step(-1))">
+  <div class="head">
+    <h1 v-if="one && !one.stated">Cash</h1>
+    <h1 v-else-if="left">{{ left }} {{ left === 1 ? 'line needs' : 'lines need' }} you</h1>
+    <h1 v-else-if="mine.length">{{ label }} is matched</h1>
+    <h1 v-else>No lines in {{ label }}</h1>
+    <div class="side"><p class="waiting" v-if="waiting.length">Also waiting: <template v-for="(w, i) in waiting">{{ i ? ', ' : '' }}<button type="button" class="quiet" @click="month(w.key)">{{ w.n }} in {{ w.label.split(' ')[0] }}</button></template></p>
+    <a class="second" :href="'import.html' + (one && one.stated ? '?a=' + acct : '')">Add a statement</a></div>
+  </div>
+  <p class="wait" v-for="x in dues">{{ x.what }} of {{ money(x.amt) }} for {{ x.label.split(' ')[0] }}{{ x.soFar ? ' so far' : '' }} {{ x.late ? 'was' : 'is' }} due on {{ long(x.by) }}. <a :href="'tax.html?p=' + x.month">See tax</a></p>
+  <div class="accounts" role="group" aria-label="Account">
+    <button type="button" :aria-pressed="acct === 'all'" @click="choose('all')"><span>All accounts</span><b>{{ money(list.reduce((n, a) => n + a.statement, 0)) }}</b><small>{{ rows.some(r => r.open) ? rows.filter(r => r.open).length + ' to match' : 'All matched' }}</small></button>
+    <button type="button" v-for="a in list" :aria-pressed="acct === a.id" @click="choose(a.id)"><span>{{ a.name }}</span><b>{{ a.type === 'card' ? 'You owe ' + money(-a.statement) : money(a.statement) }}</b><small :class="{ need: a.left }">{{ a.left ? a.left + ' to match' : a.stated ? 'All matched' : 'No statement' }}</small></button>
+  </div>
+  <template v-if="!one || one.stated">
+  <div class="tools">
+    <div class="tabs" role="group" aria-label="Show">
+      <button type="button" v-for="[k, t] in [['open', 'Needs you'], ['done', 'Matched'], ['all', 'Everything']]" :aria-pressed="show === k" @click="show = k; go(null)">{{ t }}</button>
+    </div>
+    <dl class="tally small" v-if="list.length">
+      <template v-if="one"><div><dt>Statement</dt><dd>{{ money(one.statement) }}</dd></div><div><dt>Your books</dt><dd>{{ money(one.books) }}</dd></div></template>
+      <div v-if="unmatched" class="uneven"><dt>Still to match</dt><dd>{{ money(unmatched) }}</dd></div>
+      <div v-else-if="one" class="even"><dt>Difference</dt><dd>{{ money(one.statement - one.books) }}</dd></div>
+    </dl>
+  </div>
+  <p class="keys" v-if="left">Enter accepts. Up and down arrows move between lines.</p>
+  <p class="said" role="status">{{ said }}</p>
+
+  <div class="cols" aria-hidden="true" v-if="shown.length"><span>The statement says</span><span>Your books say</span></div>
+  <ol class="lines">
+    <li v-for="r in shown" :key="r.id" :id="r.id" :class="{ open: r.open, at: at === r.id, closing: closing === r.id }">
+      <button type="button" class="pair" :aria-expanded="at === r.id" @click="toggle(r)">
+        <span class="half"><time>{{ day(r.date) }}</time><span class="text">{{ r.text }}<small v-if="acct === 'all'">{{ r.account }}</small></span><b :class="{ in: r.amt > 0 }">{{ money(r.amt, true) }}</b></span>
+        <span class="seam"></span>
+        <span class="half" v-if="r.open"><span class="text" v-if="r.q.kind !== 'unknown'">{{ r.q.books }}<small v-if="r.q.who">{{ r.q.who }}</small></span><span class="text ask" v-else>What was this?</span><b v-if="r.q.gap" class="gap">{{ money(Math.abs(r.q.gap)) }} {{ r.q.gap > 0 ? 'gap' : 'extra' }}</b></span>
+        <span class="half" v-else><span class="text">{{ r.books }}<small>{{ [r.who, ...r.notes].filter(Boolean).join(', ') }}</small></span><b class="ok">Matched</b></span>
+      </button>
+
+      <div class="fix" v-if="at === r.id && r.open && closing !== r.id">
+        <template v-if="!other">
+          <h2>{{ r.q.title }}</h2>
+          <p v-if="r.q.why">{{ r.q.why }}</p>
+          <div class="strip" v-if="r.q.gap" role="img" :aria-label="'Statement ' + money(Math.abs(r.amt)) + ', ' + r.q.gapName + ' ' + money(Math.abs(r.q.gap))">
+            <span class="paid" :style="{ flexGrow: parts(r).paid }">{{ r.amt < 0 ? 'Paid' : 'Received' }} {{ money(Math.abs(r.amt)) }}</span>
+            <span class="missing" :style="{ flexGrow: parts(r).gap }"></span>
+          </div>
+          <p class="strip-note" v-if="r.q.gap"><i></i>{{ r.q.gapName }} {{ money(Math.abs(r.q.gap)) }}</p>
+          <div class="acts" v-if="r.q.kind !== 'unknown'">
+            <button type="button" class="main" @click="accept(r)">{{ r.q.button }}</button>
+            <button type="button" class="second" @click="more(r)">Something else</button>
+            <button type="button" class="quiet" v-for="id in r.q.entries" @click="sheet = id">Open {{ r.amt > 0 ? (/^[EM]-/.test(id) ? 'entry' : id) : 'bill' }}</button>
+          </div>
+          <div class="acts" v-else>
+            <template v-if="r.amt < 0"><button type="button" class="second" v-for="w in ['Office supplies', 'Staff food', 'Travel', 'Personal']" @click="quick(r, w)">{{ w }}</button></template>
+            <template v-else><button type="button" class="second" @click="more(r, true)">A sale</button><button type="button" class="second" @click="moveIn(r, 'Owner put money in')">My own money</button><button type="button" class="second" @click="moveIn(r, 'Loan received')">A loan</button></template>
+            <button type="button" class="quiet" @click="more(r)">Something else</button>
+          </div>
+        </template>
+
+        <form v-else class="other" @submit.prevent="saveOther(r)" @keydown.esc="other = null">
+          <div class="tabs" role="group" aria-label="What to do">
+            <button type="button" :disabled="!other.entries.length" :aria-pressed="other.mode === 'match'" @click="other.mode = 'match'">Match to something in the book</button>
+            <button type="button" :aria-pressed="other.mode === 'new'" @click="other.mode = 'new'">Add something new</button>
+          </div>
+          <div class="fields" v-if="other.mode === 'match'">
+            <label>Which one<select v-model="other.entry"><option v-for="e in other.entries" :value="e.id">{{ e.no || e.what }}, {{ e.who }}, {{ money(e.balance) }}</option></select></label>
+            <label v-if="otherGap">{{ money(Math.abs(otherGap)) }} {{ otherGap > 0 ? 'short, because' : 'extra, because' }}
+              <select v-model="other.reason"><option value="due">{{ otherGap > 0 ? 'The rest is still due' : 'It is an advance' }}</option>
+                <template v-if="otherGap > 0"><option value="tds">TDS was deducted</option><option v-if="r.amt > 0" value="fee">A gateway or bank kept a fee</option><option value="credit">The price was reduced</option></template>
+                <option value="round">It was rounded off</option></select></label>
+            <label v-if="otherGap > 0 && other.reason === 'tds'">TDS rate<select v-model.number="other.rate"><option v-for="n in [1, 2, 5, 10]" :value="n">{{ n }}%</option></select></label>
+          </div>
+          <div class="fields" v-else>
+            <label>Type<select :value="other.kind" @change="setKind($event.target.value)"><option :value="r.amt > 0 ? 'earn' : 'spend'">{{ r.amt > 0 ? 'Earn' : 'Spend' }}</option><option value="move">Move</option></select></label>
+            <template v-if="other.kind === 'move'"><label>What moved<select v-model="other.what"><option v-for="a in others" :value="'acct:' + a.id">{{ r.amt < 0 ? 'To' : 'From' }} {{ a.name }}</option><option v-for="m in moveNames">{{ m }}</option></select></label></template>
+            <template v-else>
+              <label>Who<input v-model="other.who" required></label>
+              <label>What for<select v-if="other.kind === 'spend'" v-model="other.what"><option v-for="c in cats">{{ c }}</option></select><input v-else v-model="other.what" required></label>
+              <label>GST in this amount<select v-model.number="other.gst"><option v-for="n in [0, 5, 18, 40]" :value="n">{{ n ? n + '%' : 'None' }}</option></select></label>
+            </template>
+          </div>
+          <div class="acts"><button class="main">Match</button><button type="button" class="quiet" @click="other = null">Back</button></div>
+        </form>
+      </div>
+
+      <div class="fix done" v-if="at === r.id && !r.open && closing !== r.id">
+        <div class="acts">
+          <template v-for="id in r.entries"><button type="button" class="second" v-if="!id.startsWith('M')" @click="sheet = id">Open {{ r.amt > 0 && !/^E-/.test(id) ? id : 'entry' }}</button></template>
+          <p v-if="r.closed">{{ r.closed }} is closed, so this match stays.</p><button v-else type="button" class="quiet" @click="undo(r)">Undo this match</button>
+        </div>
+      </div>
+    </li>
+  </ol>
+  <div class="finished" v-if="!left && show === 'open' && mine.length && !closing">
+    <p>Every line is explained, and your books agree with {{ one ? 'the statement' : 'every statement' }} to the paisa.</p>
+    <button type="button" class="main" v-if="waiting.length" @click="month(waiting[0].key)">Go to {{ waiting[0].label }}</button>
+    <a class="main" v-else :href="'tax.html?p=' + key">See your GST and TDS</a>
+  </div>
+  <p v-else-if="!shown.length && mine.length">Nothing matched yet.</p>
+  <p v-else-if="!mine.length">{{ one ? one.name + ' has' : 'Your accounts have' }} no statement lines in {{ label }}.</p>
+  </template>
+
+  <template v-else>
+    <form class="count" v-if="current" @submit.prevent="check">
+      <h2>The book says you have {{ money(one.books) }}</h2>
+      <p>Cash has no statement, so count it now and then.</p>
+      <div class="acts"><label>Cash you counted <input v-model="counted" inputmode="decimal" @input="count = null" placeholder="0"></label><button class="main" :disabled="!counted.trim()">Check</button></div>
+      <div v-if="count !== null" role="status">
+        <p v-if="!count"><strong>It agrees.</strong></p>
+        <template v-else-if="count < 0"><p><strong>{{ money(-count) }} less than the book. What was it spent on?</strong></p>
+          <div class="acts"><button type="button" class="second" v-for="w in ['Staff food', 'Travel', 'Office supplies', 'Personal']" @click="fixCash(w)">{{ w }}</button></div></template>
+        <template v-else><p><strong>{{ money(count) }} more than the book. Did you add your own money?</strong></p>
+          <div class="acts"><button type="button" class="second" @click="fixCash()">Yes, I put it in</button><a class="quiet" :href="'book.html?p=' + key">No, record a sale</a></div></template>
+      </div>
+    </form>
+    <p class="said" role="status">{{ said }}</p>
+    <div class="gridwrap" v-if="cash.length"><table class="grid read">
+      <thead><tr><th>Date</th><th>What</th><th>Who</th><th class="n">In</th><th class="n">Out</th><th class="n">Left</th></tr></thead>
+      <tbody><tr v-for="c in cash"><td>{{ day(c.date) }}</td><td>{{ c.text }}</td><td>{{ c.who }}</td><td class="n">{{ c.amt > 0 ? plain(c.amt) : '' }}</td><td class="n">{{ c.amt < 0 ? plain(c.amt) : '' }}</td><td class="n">{{ money(c.run) }}</td></tr></tbody>
+    </table></div>
+    <p v-else>No cash went in or out in {{ label }}. Add cash you spend in the <a :href="'book.html?p=' + key">Book</a>.</p>
+  </template>
+  <invoice-sheet v-if="sheet" :id="sheet" @close="sheet = null"></invoice-sheet>
+  </div>
+</main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/accounts.js"></script>
+</body>
+</html>

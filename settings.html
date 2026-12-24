@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak><template v-if="s">
+  <div class="head"><h1>{{ title }}</h1><button v-if="!d && !['company', 'gst'].includes(show)" type="button" class="main" @click="open(null)">{{ { accounts: 'Add an account', customers: 'Add a customer', suppliers: 'Add a supplier', items: 'Add an item' }[show] }}</button></div>
+  <p class="said" role="status">{{ said }}</p>
+
+  <form v-if="d && show === 'company'" class="set" @submit.prevent="saveCompany" @input="check">
+    <section><div><h2>On your invoices</h2><p>A change shows on new invoices. The ones you’ve sent stay as they were.</p></div><div class="fields">
+      <label :class="{ bad: why('name') }">Company name<input v-model="d.name"><em v-if="why('name')">{{ why('name') }}</em></label><label :class="{ bad: why('gstin') }">GST number<input v-model="d.gstin" maxlength="20" autocapitalize="characters"><em v-if="why('gstin')">{{ why('gstin') }}</em></label>
+      <label :class="{ bad: why('address') }">Address<input v-model="d.address"><em v-if="why('address')">{{ why('address') }}</em></label><label>Email<input type="email" v-model="d.email"></label>
+      <p class="hint" v-if="q && q.stateName">You’re registered in {{ q.stateName }}, so sales there carry CGST and SGST, and sales elsewhere carry IGST.</p></div></section>
+    <section><div><h2>Getting paid</h2><p>Where customers are asked to pay, and by when.</p></div><div class="fields">
+      <label>Bank account<select v-model="d.payTo"><option v-for="a in s.accounts.filter(a => a.type === 'bank' && !a.closed)" :value="a.id">{{ a.name }}</option></select></label>
+      <label>UPI ID, if you have one<input v-model="d.upi" autocapitalize="none"></label>
+      <label>Usual days to pay<select v-model.number="d.terms"><option v-for="n in [0, 7, 15, 30, 45, 60]" :value="n">{{ n ? n + ' days' : 'Straight away' }}</option></select></label></div></section>
+    <section><div><h2>Invoice numbers</h2><p>Coming from other software? Carry on from its last number.</p></div><div class="fields">
+      <label :class="{ bad: why('prefix') }">Starts with<input v-model="d.prefix" maxlength="13" autocapitalize="characters"><em v-if="why('prefix')">{{ why('prefix') }}</em></label><label :class="{ bad: why('next') }">Next number<input v-model="d.next" inputmode="numeric"><em v-if="why('next')">{{ why('next') }}</em></label>
+      <p class="hint" v-if="q">Your next invoice will be <b>{{ q.sample }}</b>.</p></div></section>
+    <div class="acts"><button class="main">Save</button><a class="quiet" href="manage.html">Cancel</a></div>
+  </form>
+
+  <table v-if="!d && show === 'accounts'" class="list files"><thead><tr><th>Account</th><th>Number</th><th class="n">Balance</th></tr></thead><tbody>
+    <tr v-for="a in s.accounts" :class="{ shut: a.closed }"><th><button type="button" class="quiet" @click="open(a)">{{ a.name }}</button></th><td>{{ a.closed ? 'Closed' : a.type === 'cash' ? '' : a.type === 'card' ? 'Ends in ' + a.no : a.number || 'Ends in ' + a.no }}</td><td class="n">{{ a.type === 'card' ? 'You owe ' + money(-a.balance) : money(a.balance) }}</td></tr></tbody></table>
+  <form v-if="d && show === 'accounts'" class="set one" @submit.prevent="saveMoney"><div class="fields">
+    <label v-if="!d.id">Kind<select v-model="d.type"><option value="bank">Bank account</option><option value="card">Credit card</option></select></label>
+    <label :class="{ bad: why('name') }">Name<input v-model="d.name" placeholder="Such as Current account 4417"><em v-if="why('name')">{{ why('name') }}</em></label>
+    <template v-if="d.type !== 'cash'"><label :class="{ bad: why('number') }">{{ d.type === 'card' ? 'Last 4 digits' : 'Account number' }}<input v-model="d.number" inputmode="numeric" :maxlength="d.type === 'card' ? 4 : 18"><em v-if="why('number')">{{ why('number') }}</em></label></template>
+    <template v-if="d.type === 'bank'"><label :class="{ bad: why('ifsc') }">IFSC<input v-model="d.ifsc" maxlength="11" autocapitalize="characters"><em v-if="why('ifsc')">{{ why('ifsc') }}</em></label></template>
+    <label>{{ d.type === 'card' ? 'You owed on ' : 'Balance on ' }}{{ longDay(s.start) }}<input v-model="d.opening" inputmode="decimal" placeholder="0"></label></div>
+    <p class="hint">{{ d.type === 'cash' ? '' : 'The last 4 digits are how a statement file and your transfers are recognised. ' }}A changed starting balance is set aside for your accountant to check.</p>
+    <p class="trouble" role="alert" v-if="why('close')"><strong>This account can’t be closed yet.</strong>{{ why('close') }}</p>
+    <div class="acts"><button class="main">Save</button><button type="button" class="quiet" @click="back">Cancel</button><button v-if="d.id && d.type !== 'cash'" type="button" class="quiet far" @click="closeMoney">{{ d.closed ? 'Reopen this account' : 'Close this account' }}</button></div>
+  </form>
+
+  <template v-if="!d && role">
+    <label class="pick find" v-if="people.length > 5">Find <input type="search" v-model="find"></label>
+    <table class="list files" v-if="found.length"><thead><tr><th>Name</th><th>GST number</th><th>State</th><th class="n">{{ role === 'customer' ? 'Sold this year' : 'Bought this year' }}</th><th class="n">{{ role === 'customer' ? 'Owes you' : 'You owe' }}</th></tr></thead><tbody>
+      <tr v-for="p in found"><th><button type="button" class="quiet" @click="open(p)">{{ p.who }}</button></th><td>{{ p.gstin || 'Not added' }}</td><td>{{ p.state }}</td><td class="n" :data-label="role === 'customer' ? 'Sold' : 'Bought'">{{ money(p.year) }}</td><td class="n" :data-label="role === 'customer' ? 'Owes you' : 'You owe'">{{ money(p.due) }}</td></tr></tbody></table>
+    <p v-else>{{ find ? 'No one matches “' + find + '”.' : 'No one here yet.' }}</p>
+  </template>
+  <form v-if="d && role" class="set one" @submit.prevent="savePerson(false)"><div class="fields">
+    <label :class="{ bad: why('who') }">Name<input v-model="d.who" @input="twin = ''"><em v-if="why('who')">{{ why('who') }}</em></label><label :class="{ bad: why('gstin') }">GST number, if they have one<input v-model="d.gstin" maxlength="20" autocapitalize="characters"><em v-if="why('gstin')">{{ why('gstin') }}</em></label>
+    <label v-if="!d.gstin">State<select v-model="d.state"><option value="">Choose a state</option><option v-for="[k, n] in states" :value="k">{{ n }}</option></select></label>
+    <label :class="{ bad: why('pan') }">PAN<input v-model="d.pan" maxlength="10" autocapitalize="characters" :placeholder="d.gstin ? 'It’s inside the GST number' : ''"><em v-if="why('pan')">{{ why('pan') }}</em></label>
+    <label>Address<input v-model="d.address"></label><label>Email<input type="email" v-model="d.email"></label>
+    <label>{{ role === 'customer' ? 'Days they get to pay' : 'Days you get to pay' }}<select v-model.number="d.terms"><option v-for="n in terms" :value="n">{{ n ? n + ' days' : 'Straight away' }}</option></select></label>
+    <label v-if="role === 'customer'">TDS they usually deduct<select v-model.number="d.tds"><option v-for="n in [0, 1, 2, 5, 10]" :value="n">{{ n ? n + '%' : 'None' }}</option></select></label>
+    <label>Name on your bank statement, if different<input v-model="d.onBank"></label></div>
+    <div class="trouble" role="alert" v-if="twin"><strong>You already have {{ twin }}.</strong>Join them if they’re the same. They count as one from now on, with {{ twin }}’s details. Entries already made keep the name {{ d.was }}. You can separate them again.<br><button type="button" class="second" @click="savePerson(true)">Join them</button></div>
+    <p class="hint" v-for="j in d.joined">Joined with {{ j }}. <button type="button" class="quiet" @click="separate(j)">Separate them</button></p>
+    <div class="acts"><button class="main">Save</button><button type="button" class="quiet" @click="back">Cancel</button><button v-if="d.was && !d.entries && !d.joined.length" type="button" class="quiet far" @click="dropPerson">Remove</button></div>
+  </form>
+
+  <template v-if="show === 'gst'">
+    <p class="lead">Turn on the rates you use. Only these show on invoices, bills and the book. Your customer’s or supplier’s state decides between CGST with SGST, and IGST.</p>
+    <p class="trouble" role="alert" v-if="wrong.length">{{ wrong[0] }}</p>
+    <table class="list files rates"><thead><tr><th>Rate</th><th>Within your state</th><th>Other states</th><th>Used for</th></tr></thead><tbody>
+      <tr v-for="r in gst" :key="r.rate + ' ' + tries"><th><label class="check"><input type="checkbox" :checked="r.on" @change="setRate(r, $event.target.checked)"> {{ r.rate }}%</label></th><td>CGST {{ r.rate / 2 }}% + SGST {{ r.rate / 2 }}%</td><td>IGST {{ r.rate }}%</td><td>{{ r.use }}</td></tr></tbody></table>
+    <p class="hint">No GST (0%) can always be chosen. Turning a rate off changes nothing you’ve already recorded.</p>
+  </template>
+
+  <template v-if="!d && show === 'items'">
+    <table class="list files" v-if="s.things.length"><thead><tr><th>Item</th><th>HSN or SAC</th><th class="n">Price before GST</th><th class="n">GST</th></tr></thead><tbody>
+      <tr v-for="t in s.things"><th><button type="button" class="quiet" @click="open(t)">{{ t.what }}</button></th><td>{{ t.code || 'No code' }}</td><td class="n" data-label="Price">{{ t.price ? money(t.price) : 'Varies' }}</td><td class="n" data-label="GST">{{ t.rate }}%</td></tr></tbody></table>
+    <p v-else>Nothing yet. Add what you sell often, and its price and GST fill in by themselves on an invoice.</p>
+    <p class="hint">Pick these by name on an invoice. You can still change the price there, or type something that isn’t in the list.</p>
+  </template>
+  <form v-if="d && show === 'items'" class="set one" @submit.prevent="saveThing"><div class="fields">
+    <label :class="{ bad: why('what') }">Item<input v-model="d.what"><em v-if="why('what')">{{ why('what') }}</em></label><label :class="{ bad: why('code') }">HSN or SAC code<input v-model="d.code" inputmode="numeric" maxlength="8"><em v-if="why('code')">{{ why('code') }}</em></label><label :class="{ bad: why('price') }">Price before GST<input v-model="d.price" inputmode="decimal" placeholder="Leave empty if it varies"><em v-if="why('price')">{{ why('price') }}</em></label>
+    <label>GST<select v-model.number="d.rate"><option v-for="n in withRate(rates, d.rate)" :value="n">{{ n }}%</option></select></label></div>
+    <div class="acts"><button class="main">Save</button><button type="button" class="quiet" @click="back">Cancel</button><button v-if="d.was" type="button" class="quiet far" @click="dropThing">Remove</button></div>
+  </form>
+</template></main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/settings.js"></script>
+</body>
+</html>

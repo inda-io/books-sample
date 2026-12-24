@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bills – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <template v-if="step === 'list' && all">
+    <div class="head"><h1>Bills</h1>
+      <dl class="tally"><div><dt>You owe suppliers</dt><dd>{{ money(all.sums.due) }}</dd></div><div v-if="all.sums.back"><dt>Refunds due to you</dt><dd>{{ money(all.sums.back) }}</dd></div><div v-if="all.sums.advance"><dt>Paid extra</dt><dd>{{ money(all.sums.advance) }}</dd></div><div v-if="all.sums.late" class="uneven"><dt>Late</dt><dd>{{ money(all.sums.late) }}</dd></div></dl>
+      <a class="main" href="bills.html?new">Add a bill</a></div>
+    <p class="wait" v-if="all.sums.seen">{{ all.sums.seen }} {{ all.sums.seen === 1 ? 'bill looks' : 'bills look' }} paid, but the payment isn’t matched yet. <a :href="'accounts.html?p=' + key">Go to Accounts</a></p>
+    <div class="tabs" role="group" aria-label="Show">
+      <button type="button" v-for="[k, t] in [['unpaid', 'To pay, any month'], ['missing', 'Paid without a bill' + (all.missing.length ? ' (' + all.missing.length + ')' : '')], ['rows', 'All in ' + label]]" :aria-pressed="show === k" @click="show = k">{{ t }}</button></div>
+    <p class="said" role="status">{{ said }}</p>
+    <table class="list papers" v-if="show === 'missing' && all.missing.length"><thead><tr><th>Paid to</th><th>What for</th><th class="n">Paid</th><th></th></tr></thead><tbody>
+      <tr v-for="e in all.missing"><th>{{ e.who }}</th><td>{{ e.what }}, {{ day(e.date) }}</td><td class="n">{{ money(e.total) }}</td><td class="n"><a class="quiet" :href="'bills.html?for=' + e.id">Add the bill</a></td></tr></tbody></table>
+    <table class="list papers" v-else-if="show !== 'missing' && all[show].length"><thead><tr><th>Supplier</th><th>What for</th><th>Payment</th><th class="n">Total</th><th class="n">To pay</th></tr></thead><tbody>
+      <tr v-for="e in all[show]" :key="e.id"><th><a :href="'bills.html?id=' + e.id">{{ e.who }}</a></th><td>{{ e.what }}, {{ day(e.date) }}</td><td :class="'st-' + e.state">{{ status(e) }}</td><td class="n" data-label="Total">{{ money(e.total) }}</td><td class="n" data-label="To pay"><b v-if="e.balance > 0">{{ money(e.balance) }}</b><template v-else-if="e.balance">{{ money(-e.balance) }} back</template><template v-else>{{ money(0) }}</template></td></tr></tbody></table>
+    <p v-else>{{ { unpaid: 'Every bill is paid.', missing: 'You have a bill for everything you paid.', rows: 'No bills in ' + label + '.' }[show] }}</p>
+  </template>
+
+  <template v-if="step === 'edit' && d && q">
+    <div class="head"><h1>{{ editing === 'for' ? 'Bill from ' + (first.who || 'a supplier') : editing ? 'Change this bill' : 'Add a bill' }}</h1></div>
+    <div class="desk">
+      <form class="doc" @submit.prevent="save" aria-label="Bill">
+        <div class="copy"><img v-if="shot && !pdf" :src="shot" alt="The bill you added"><iframe v-else-if="shot" :src="shot" title="The bill you added"></iframe>
+          <input type="file" id="file" class="hide" accept="image/*,application/pdf" @change="attach($event.target.files[0])"><label for="file" class="second">{{ d.file ? 'Change the photo or PDF' : 'Add a photo or PDF of the bill' }}</label> <small>{{ d.file || 'Keep it in view while you type.' }}</small></div>
+        <div class="fields">
+          <label :class="{ bad: bad('who') }">Who is it from?<input v-model="d.who" list="suppliers" @input="quote" @change="pickPerson"></label>
+          <label :class="{ bad: bad('what') }">What for?<select v-model="d.what" @change="pickWhat"><option value="" disabled>Choose</option><option v-for="c in lists.cats">{{ c }}</option></select></label>
+          <label :class="{ bad: bad('ref') }">Bill number<input v-model="d.ref" @input="quote"></label>
+          <label :class="{ bad: bad('date') }">Bill date<input type="date" v-model="d.date" @input="quote"></label>
+          <label>Pay by<input type="date" :value="q.due" @change="d.due = $event.target.value; quote()"></label>
+          <label :class="{ bad: bad('gstin') }">Their GST number, if printed<input v-model="d.person.gstin" maxlength="20" autocapitalize="characters" @input="quote"></label>
+          <label v-if="q.noPan">Their PAN<input v-model="d.person.pan" maxlength="10" autocapitalize="characters" @change="d.person.pan = d.person.pan.toUpperCase(); quote()"></label>
+        </div>
+        <div class="fields parts" v-for="(p, i) in d.parts">
+          <label :class="{ bad: bad('total') }">{{ d.parts.length > 1 ? 'Amount with GST' : 'Total printed on the bill' }}<input v-model="p.total" inputmode="decimal" placeholder="0" @input="quote"></label>
+          <label>GST in it<select v-model.number="p.rate" @change="quote"><option v-for="n in withRate(lists.rates, p.rate)" :value="n">{{ n ? n + '%' : 'None' }}</option></select></label>
+          <button v-if="d.parts.length > 1" type="button" class="quiet" @click="d.parts.splice(i, 1); quote()">Remove</button>
+        </div>
+        <button type="button" class="quiet" @click="d.parts.push({ total: '', rate: 5 }); quote()">This bill has more than one GST rate</button>
+        <dl class="sums" v-if="q.total"><div><dt>Before GST</dt><dd>{{ money(q.base) }}</dd></div><div v-for="t in q.taxes"><dt>{{ t.name }}</dt><dd>{{ money(t.amt) }}</dd></div><div class="total"><dt>Total</dt><dd>{{ money(q.total) }}</dd></div></dl>
+        <p class="hint" v-if="q.total">These should agree with the bill.</p>
+      </form>
+
+      <aside class="beside">
+        <div class="note" v-if="q.paidFor.length && !separate"><strong>Have you already paid this?</strong>
+          <p v-for="e in q.paidFor">{{ money(q.total) }} to {{ who(e) }} on {{ day(e.date) }} has no bill.<br><button type="button" class="second" @click="d.entry = e.id; quote()">Yes, add the bill to it</button></p><button type="button" class="quiet" @click="separate = true">No, this is another one</button></div>
+        <p class="note" v-if="q.late">{{ q.late }} is closed, so this bill counts from {{ long(q.counts) }}. It keeps its own date.</p>
+        <template v-if="q.total">
+          <h2>{{ q.paid ? 'Already paid' : 'Pay ' + money(q.pay) }}</h2>
+          <p v-if="!q.paid && q.due">By {{ long(q.due) }}</p>
+          <template v-if="q.rule && !q.paid">
+            <template v-if="q.rule.amt"><label class="check"><input type="checkbox" v-model="d.keep" @change="quote"> Keep back {{ money(q.rule.amt) }} as TDS</label>
+              <p>{{ q.rule.why }} <template v-if="d.keep">You pay it to the government by {{ long(q.rule.due) }}.</template><template v-else>If TDS was needed, you may have to pay it yourself with interest.</template></p>
+              <p class="trouble" v-if="q.noPan">Ask for their PAN. Without it the TDS rate can be 20%.</p></template>
+            <p v-else>{{ q.rule.why }}</p>
+          </template>
+          <p class="trouble" v-if="q.rule && q.rule.missed">Earlier bills from {{ d.who }} may have needed {{ money(q.rule.missed) }} more TDS. Show this to your accountant.</p>
+          <template v-if="q.gst"><p v-if="q.blocked">The {{ money(q.gst) }} GST can’t be claimed back on {{ d.what.toLowerCase() }}, so it counts as part of the cost.</p>
+            <template v-else><label class="check"><input type="checkbox" v-model="d.claim" @change="quote"> Claim back {{ money(q.gst) }} GST</label><p>{{ d.claim ? 'It comes off the GST you pay, once the supplier reports this bill.' : 'It counts as part of the cost.' }}</p></template></template>
+          <label class="check" v-if="!q.paid"><input type="checkbox" v-model="d.cash" @change="quote"> I paid it in cash today</label>
+          <p class="trouble" v-if="q.cash">{{ q.cash }}</p>
+        </template>
+        <p v-else>Type the total from the bill. GST and TDS are worked out here.</p>
+        <div class="trouble" role="alert" v-if="tried && q.wrong.length"><strong>Before you save it</strong><ul><li v-for="w in q.wrong">{{ w[1] }}</li></ul></div>
+        <div class="acts"><button type="button" class="main" @click="save">Save bill</button><a class="quiet" href="bills.html">Cancel</a></div>
+      </aside>
+    </div>
+    <datalist id="suppliers"><option v-for="c in lists.suppliers" :value="c"></option></datalist>
+  </template>
+
+  <template v-if="step === 'view'">
+    <template v-if="!e"><h1>There’s no such bill</h1><p class="acts"><a class="main" href="bills.html">See all bills</a></p></template>
+    <template v-else>
+    <div class="head"><h1>Bill from {{ e.who }}</h1><a class="second" href="bills.html?new">Add another</a></div>
+    <div class="desk">
+      <article class="doc">
+        <dl class="facts wide"><div><dt>What for</dt><dd>{{ e.what }}</dd></div><div><dt>Bill number</dt><dd>{{ e.ref || 'Not recorded' }}</dd></div><div><dt>Bill date</dt><dd>{{ longDay(e.date) }}<template v-if="e.counts !== e.date">, counted from {{ longDay(e.counts) }}</template></dd></div><div><dt>Pay by</dt><dd>{{ longDay(e.due) }}</dd></div><div v-if="e.file"><dt>Photo or PDF</dt><dd>{{ e.file }}</dd></div></dl>
+        <dl class="sums"><div><dt>Before GST</dt><dd>{{ money(e.base) }}</dd></div><div v-for="t in e.taxes"><dt>{{ t.name }}</dt><dd>{{ money(t.amt) }}</dd></div><div class="total"><dt>Total</dt><dd>{{ money(e.total) }}</dd></div></dl>
+        <p class="hint" v-if="e.gst">{{ e.noitc ? 'The GST isn’t claimed back. It counts as part of the cost.' : 'The GST comes off what you pay the government.' }}</p>
+      </article>
+      <aside class="beside">
+        <h2 :class="'st-' + e.state">{{ status(e) }}</h2>
+        <p class="said" role="status">{{ said }}</p>
+        <p v-if="e.state === 'seen'" class="note">Match it on Accounts and this bill closes by itself. <a :href="'accounts.html?p=' + e.at.date.slice(0, 7) + '&a=' + e.at.acct">Go to the line</a></p>
+        <dl class="sums"><div><dt>Total</dt><dd>{{ money(e.total) }}</dd></div><div v-for="a in e.adj" class="added"><dt>{{ a.label }}<small v-if="a.why">{{ a.why }}</small></dt><dd>{{ money(-a.amt) }}</dd></div><div v-for="p in e.paid"><dt>Paid {{ day(p.date) }}{{ p.acct === 'cash' ? ', cash' : '' }}</dt><dd>{{ money(-p.amt) }}</dd></div>
+          <template v-if="e.balance < 0"><div class="total" v-if="e.over.refund"><dt>Refund due to you</dt><dd>{{ money(e.over.refund) }}</dd></div><div class="total" v-if="e.over.advance"><dt>You paid extra</dt><dd>{{ money(e.over.advance) }}</dd></div></template><div v-else class="total" :class="{ clear: !e.balance }"><dt>{{ e.balance ? 'Pay the supplier' : 'Still to pay' }}</dt><dd>{{ money(e.balance) }}</dd></div></dl>
+        <p v-if="tds">The {{ money(tds) }} TDS goes to the government by {{ long(tdsDue) }}. It’s on your Tax page.</p>
+        <p v-if="e.state === 'due' || e.state === 'late'" class="hint">Pay from your bank as usual. The payment matches this bill when you add the statement.</p>
+        <div class="acts" v-if="e.balance > 0 && !e.paid.length && e.state !== 'seen'"><a v-if="!e.closed" class="second" :href="'bills.html?edit=' + e.id">Change</a><button type="button" class="quiet" @click="cash">Paid in cash</button></div>
+        <p class="hint" v-else-if="e.paid.length && !e.closed">To change a paid bill, undo its match on Accounts first.</p>
+        <p class="hint" v-if="e.audited">This year is audited, so the bill is final. For any change, ask the supplier for a credit note.</p>
+        <p class="note" v-if="e.balance < 0">{{ e.over.refund ? 'When the refund reaches your bank, it matches this bill.' : 'You paid more than the bill. If they send it back, it matches this bill.' }}</p>
+        <div class="acts" v-if="!less && e.room > 0 && e.state !== 'seen'"><button type="button" class="quiet" @click="less = { no: '', amt: '', why: 'Price reduced', wrong: '' }">Add their credit note</button><button v-if="e.balance < 0" type="button" class="quiet" @click="cash">Got it back in cash</button></div>
+        <form v-if="less" class="ask-box" @submit.prevent="credit"><p>The supplier gives you this when they reduce or cancel a bill. The GST comes off what you claim, from today.</p>
+          <div class="fields"><label>Their credit note number<input v-model="less.no"></label><label>Amount, with GST<input v-model="less.amt" inputmode="decimal"></label><label>Why<select v-model="less.why"><option v-for="w in ['Price reduced', 'Goods returned', 'Billed by mistake', 'Work not done']">{{ w }}</option></select></label></div>
+          <p class="trouble" role="alert" v-if="less.wrong">{{ less.wrong }}</p><div class="acts"><button class="main">Add credit note</button><button type="button" class="quiet" @click="less = null">Back</button></div></form>
+      </aside>
+    </div>
+    </template>
+  </template>
+</main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/bills.js"></script>
+</body>
+</html>

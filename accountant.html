@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reports – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <template v-if="d">
+  <div class="head"><h1>Reports</h1><p class="waiting">{{ d.closed ? 'Closed up to ' + d.closed : 'No month is closed yet' }}. <a href="close.html">Close a month</a></p></div>
+  <div class="tools"><div class="tabs" role="group" aria-label="Show">
+    <button type="button" v-for="[k, t] in [['trial', 'Trial balance'], ['journal', 'Journal'], ['zoho', 'Compare with Zoho'], ['log', 'Change log']]" :aria-pressed="tab === k" @click="tab = k; account = null">{{ t }}</button>
+  </div></div>
+  <p class="wait" v-if="d.openLines">{{ d.openLines }} statement {{ d.openLines === 1 ? 'line is' : 'lines are' }} still open up to {{ longDay(d.to) }}. <a :href="'accounts.html?p=' + key">Go to Accounts</a></p>
+
+  <div class="gridwrap" v-if="tab === 'trial' && !account"><table class="grid read">
+    <thead><tr><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead>
+    <tbody><tr v-for="a in d.accounts"><td><button type="button" class="quiet" @click="account = a.name">{{ a.name }}</button></td><td class="n">{{ a.amt > 0 ? plain(a.amt) : '' }}</td><td class="n">{{ a.amt < 0 ? plain(a.amt) : '' }}</td></tr></tbody>
+    <tfoot><tr><td>Total on {{ longDay(d.to) }}</td><td class="n">{{ plain(dr) }}</td><td class="n">{{ plain(cr) }}</td></tr></tfoot>
+  </table></div>
+
+  <template v-if="tab === 'trial' && account">
+    <p class="back"><button type="button" class="second" @click="account = null">Back to trial balance</button></p>
+    <h2>{{ account }}, {{ label }}</h2>
+    <div class="gridwrap"><table class="grid read">
+      <thead><tr><th>Date</th><th>Entry</th><th></th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th></tr></thead>
+      <tbody><tr v-if="brought"><td></td><td>Balance brought forward</td><td></td><td></td><td></td><td class="n">{{ side(brought) }}</td></tr><tr v-for="r in ledger"><td>{{ day(r.date) }}</td><td>{{ r.text }}</td><td><a v-if="r.ref" :href="at(r.ref)">{{ r.ref }}</a></td><td class="n">{{ r.amt > 0 ? plain(r.amt) : '' }}</td><td class="n">{{ r.amt < 0 ? plain(r.amt) : '' }}</td><td class="n">{{ side(r.run) }}</td></tr></tbody>
+    </table></div>
+  </template>
+
+  <p class="hint" v-if="tab === 'journal'"><label class="check" v-if="gone"><input type="checkbox" v-model="all"> Show what was reversed ({{ gone / 2 }})</label><template v-else>Open an entry by its number to correct it.</template></p>
+  <div class="gridwrap" v-if="tab === 'journal'"><table class="grid read journal">
+    <thead><tr><th>Date</th><th>Account</th><th></th><th class="n">Debit</th><th class="n">Credit</th></tr></thead>
+    <tbody v-for="j in journal" :class="{ gone: j.gone }"><tr class="first"><td>{{ day(j.date) }}</td><td colspan="2"><strong>{{ j.text }}</strong></td><td class="n" colspan="2"><a v-if="j.ref" :href="at(j.ref)">{{ j.ref }}</a></td></tr>
+      <tr v-for="r in j.rows"><td></td><td :class="{ credit: r[1] < 0 }">{{ r[0] }}</td><td></td><td class="n">{{ r[1] > 0 ? plain(r[1]) : '' }}</td><td class="n">{{ r[1] < 0 ? plain(r[1]) : '' }}</td></tr></tbody>
+  </table></div>
+
+  <template v-if="tab === 'zoho'">
+    <p class="verdict">{{ verdict }}</p>
+    <div class="gridwrap"><table class="grid read">
+      <thead><tr><th>Account</th><th class="n">Here</th><th class="n">Zoho</th><th class="n">Difference</th><th>Why</th></tr></thead>
+      <tbody><tr v-for="c in d.compare" :class="{ differs: c.diff }"><td>{{ c.name }}</td><td class="n">{{ side(c.ours) }}</td><td class="n">{{ side(c.zoho) }}</td><td class="n">{{ c.diff ? plain(c.diff) : '' }}</td><td><template v-if="c.note"><strong>{{ c.note[0] }}.</strong> {{ c.note[1] }}</template><span v-else class="tick">Agrees</span></td></tr></tbody>
+    </table></div>
+  </template>
+
+  <template v-if="tab === 'log'">
+    <p class="hint">Every change is kept. Nobody can edit this list or switch it off.</p>
+    <div class="gridwrap"><table class="grid read"><thead><tr><th class="n">No.</th><th>When</th><th>Who</th><th>What changed</th></tr></thead>
+      <tbody><tr v-for="l in d.log"><td class="n">{{ l.n }}</td><td>{{ time(l.at) }}</td><td>{{ l.who }}</td><td>{{ l.text }}</td></tr></tbody></table></div>
+  </template>
+  </template>
+</main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/accountant.js"></script>
+</body>
+</html>

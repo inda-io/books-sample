@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add a statement – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <template v-if="step === 'choose'">
+    <div class="head"><h1>Add a statement</h1></div>
+    <div class="drop" :class="{ over }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="over = false; open($event.dataTransfer.files[0])">
+      <h2>Drop your bank’s file here</h2>
+      <p>Excel or CSV, just as you downloaded it. If it overlaps an earlier statement, lines you already have are skipped.</p>
+      <div class="acts"><input type="file" id="file" accept=".csv,.xls,.xlsx,.txt,.tsv" @change="open($event.target.files[0]); $event.target.value = ''"><label class="main" for="file">Choose a file</label>
+        <button type="button" class="quiet" @click="pasting = !pasting">Paste rows instead</button></div>
+      <div class="fields" v-if="pasting"><label>Copy the rows in Excel, with their headings, and paste them here<input @paste="paste" placeholder="Paste here"></label></div>
+    </div>
+    <div class="trouble" role="alert" v-if="sorry">{{ sorry }}</div>
+    <p class="samples">Try a made-up file: <button type="button" class="quiet" v-for="[f, t] in samples" @click="sample(f)">{{ t }}</button></p>
+
+    <h2 class="group">What you have so far</h2>
+    <table class="list files"><thead><tr><th>Account</th><th>Up to</th><th class="n">Lines</th></tr></thead><tbody v-for="a in have.accounts">
+      <tr><th>{{ a.name }}</th><td>{{ a.to ? longDay(a.to) : 'Nothing yet' }}</td><td class="n" data-label="Lines">{{ a.lines }}</td></tr>
+    </tbody></table>
+    <p class="said" role="status">{{ said }}</p>
+  </template>
+
+  <template v-if="step === 'check'">
+    <div class="head"><h1>Check {{ file }}</h1></div>
+    <div class="fields which">
+      <label>Which account is this?<select v-model="acct" @change="reread"><option value="" disabled>Choose an account</option><option v-for="a in have.accounts" :value="a.id">{{ a.name }}</option><option value="new">A new account</option></select></label>
+      <template v-if="acct === 'new'">
+        <label>Name<input v-model="fresh.name" placeholder="Such as Current account"></label>
+        <label>Last 4 digits<input v-model="fresh.no" maxlength="4" inputmode="numeric"></label>
+        <label>Kind<select v-model="fresh.type" @change="reread"><option value="bank">Bank account</option><option value="card">Credit card</option></select></label>
+      </template>
+    </div>
+
+    <div class="trouble" role="alert" v-if="got.need.length"><strong>Tell us which column has {{ got.need.join(', and ') }}.</strong>Choose from the list above each column.</div>
+    <template v-else-if="got.lines.length">
+      <div class="trouble" role="alert" v-if="got.breaks.length"><strong>{{ got.swapped ? 'Money in and money out look swapped.' : got.breaks.length === 1 ? 'One balance doesn’t add up.' : got.breaks.length + ' balances don’t add up.' }}</strong>
+        <template v-if="got.swapped">The bank’s own balances only work the other way round.<br><button type="button" class="second" @click="swap" v-if="roles.includes('out') && roles.includes('in')">Swap them</button></template>
+        <template v-else>Row {{ got.breaks[0].n }} is the first. A column may be wrong, or the file may be missing a row.</template></div>
+      <div class="proof" v-else><strong>{{ got.lines.length }} {{ got.lines.length === 1 ? 'line' : 'lines' }}, {{ span }}.</strong>
+        {{ got.proof ? 'Every balance in the file adds up, so the amounts were read correctly.' : 'This file has no running balance, so please check a few amounts yourself.' }}</div>
+      <div class="trouble" role="alert" v-if="plan && plan.gap"><strong>Some lines are missing before this file.</strong>Your last line {{ plan.since ? 'was on ' + longDay(plan.since) : '' }}, and this file starts {{ money(Math.abs(plan.gap)) }} {{ plan.gap > 0 ? 'higher' : 'lower' }} than that. Download it again from {{ plan.since ? longDay(plan.since) : 'an earlier date' }}, or add it now and fill the gap later.</div>
+      <div class="trouble" role="alert" v-if="plan && plan.closed"><strong>{{ plan.closed }} {{ plan.closed === 1 ? 'line is' : 'lines are' }} in a closed month.</strong>Your books are closed up to {{ plan.closedTo }}, so this file can’t be added as it is. Ask your accountant to reopen the month, or download the file from a later date.</div>
+      <div class="trouble" role="alert" v-if="got.unread.length"><strong>{{ got.unread.length }} {{ got.unread.length === 1 ? 'row' : 'rows' }} can’t be read and won’t be added.</strong><span v-for="u in got.unread.slice(0, 3)">Row {{ u.n }}: {{ u.why.toLowerCase() }}. </span></div>
+    </template>
+    <div class="trouble" role="alert" v-else><strong>No lines could be read with these columns.</strong>Check the list above each column.</div>
+
+    <div class="gridwrap sheetview" tabindex="0" aria-label="The file, with what each column means"><table class="grid">
+      <thead><tr><th class="reads">We read this as</th><th v-for="(r, i) in roles"><small>{{ heading(i) }}</small><select :value="r" :class="{ none: !r }" :aria-label="'Column ' + (heading(i) || i + 1)" @change="setRole(i, $event.target.value)"><option v-for="(t, k) in names" :value="k">{{ t }}</option></select></th></tr></thead>
+      <tbody><tr v-for="v in view" :class="v.state"><td class="reads">{{ v.says }}</td><td v-for="(r, i) in roles" :class="{ n: ['out', 'in', 'amount', 'balance'].includes(r), wide: r === 'text', off: !r }">{{ v.cells[i] }}</td></tr></tbody>
+    </table></div>
+    <p class="hint" v-if="plan && (plan.again || plan.early)">{{ [plan.again ? plan.again + (plan.again === 1 ? ' line is' : ' lines are') + ' already in your books and will be skipped.' : '', plan.early ? plan.early + ' before ' + longDay(have.start) + ', when your books start, will be skipped.' : ''].filter(Boolean).join(' ') }}</p>
+    <div class="acts">
+      <button type="button" class="main" :disabled="!ready" @click="add">{{ button }}</button>
+      <button type="button" class="quiet" @click="restart">Choose another file</button>
+    </div>
+  </template>
+
+  <template v-if="step === 'done'">
+    <div class="head"><h1>{{ auto.length ? auto.length + ' of ' + result.rows.length + ' matched by ' + (auto.length === 1 ? 'itself' : 'themselves') : result.rows.length + (result.rows.length === 1 ? ' line' : ' lines') + ' added' }}</h1>
+      <div class="side"><button type="button" class="quiet" @click="remove(result)">Remove this statement</button><button type="button" class="second" @click="restart">Add another</button></div></div>
+    <p class="said" role="status">{{ said }}</p>
+    <template v-if="todo.length">
+      <h2 class="group">{{ todo.length }} {{ todo.length === 1 ? 'needs' : 'need' }} you</h2>
+      <ol class="lines"><li v-for="r in todo" :key="r.id" class="open"><div class="pair">
+        <span class="half"><time>{{ day(r.date) }}</time><span class="text">{{ r.text }}</span><b :class="{ in: r.amt > 0 }">{{ money(r.amt, true) }}</b></span><span class="seam"></span>
+        <span class="half"><span class="text" :class="{ ask: r.q.kind === 'unknown' }">{{ r.q.kind === 'unknown' ? 'What was this?' : r.q.books }}<small v-if="r.q.who">{{ r.q.who }}</small></span><b v-if="r.q.gap" class="gap">{{ money(Math.abs(r.q.gap)) }} {{ r.q.gap > 0 ? 'gap' : 'extra' }}</b></span></div></li></ol>
+      <p class="acts"><a class="main" :href="'accounts.html?p=' + todo[0].date.slice(0, 7) + '&a=' + result.acct">{{ todo.length === 1 ? 'Match it now' : 'Match them now' }}</a></p>
+    </template>
+    <template v-if="auto.length">
+      <h2 class="group">Matched, and why</h2>
+      <ol class="lines"><li v-for="r in auto" :key="r.id"><div class="pair">
+        <span class="half"><time>{{ day(r.date) }}</time><span class="text">{{ r.text }}</span><b :class="{ in: r.amt > 0 }">{{ money(r.amt, true) }}</b></span><span class="seam"></span>
+        <span class="half"><span class="text">{{ r.books }}<small>{{ r.why }}</small></span><button type="button" class="quiet" @click="undo(r)">Undo</button></span></div></li></ol>
+    </template>
+    <p class="hint" v-if="auto.length">A line matches by itself only when there is one possible answer. Everything else waits for you.</p>
+  </template>
+</main>
+
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/statement.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/import.js"></script>
+</body>
+</html>
