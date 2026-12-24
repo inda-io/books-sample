@@ -1,6 +1,7 @@
 Vue.createApp({
   components: { TakeBack: Papers.parts.TakeBack },
   data: () => ({ d: null, found: null, text: '', w: {}, reason: '', plan: null, wrong: [], said: '', taking: null, whys: Papers.WHYS }),
+  computed: { claimable() { return (this.d.can.gst ? this.w.rate : this.d.can.claim) && !this.d.blocked.includes(this.w.head); } },
   async created() {
     const id = new URLSearchParams(location.search).get('id');
     if (id) { this.d = await api.fixForm(id); if (this.d) { this.w = { ...this.d.now }; return; } this.said = 'That entry is no longer in the books.'; }

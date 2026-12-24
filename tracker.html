@@ -48,10 +48,11 @@ const ROAD = [
   ['done', 'Sample screens', 'Online, ready to try'],
   ['done', 'Database and API', 'First version built'],
   ['done', 'API catches up', 'Does what the sample does, tested on made-up data'],
-  ['next', 'Real screens', 'On the API, with sign-in'],
+  ['next', 'Real screens', 'Accounts works. The others follow'],
   ['', 'Your own books', 'Read from Zoho, 2026–27'],
   ['', 'Run beside Zoho', 'Until you, accountant and CA are happy']];
 const WAIT = [
+  ['How people sign in', 'With their Inda account, or another way? The real screens can’t go online before this.'],
   ['Try the sample screens', '<a href="https://inda-io.github.io/books-sample/">inda-io.github.io/books-sample</a>. Especially Close a month, Correct an entry and credit notes. Say what isn’t straightforward.'],
   ['Send the questions below to your CA', 'Tell me the answers by number and I’ll put them in the rules.'],
   ['Check the trademark', 'The name and logo are settled. Have the trademark checked before the name is used in public, then book the web address.']];
@@ -86,14 +87,14 @@ const ASK = {
     ['From which dates did the 1%, 1.5%, 6% and 7.5% GST rates apply, and when did 28% fully end?', 'Not confirmed. A company can turn each one on.'],
     ['If an audited year has the right amount under the wrong account, is a journal in the current year the right fix?', 'That is the only way Books allows, as an audited year can’t change.']]};
 const BUILD = [
-  ['Real screens', 'The sample screens working on the API, with sign-in.'],
+  ['Real screens', 'Accounts is done: it runs on the API and says the same as the sample. Next is adding a statement, then the others.'],
+  ['Sign-in', 'Until it is there, the real screens only run on the developer’s computer.'],
   ['Invoice PDF', 'Its own button that downloads the file, apart from Print. The sample only shows a note.'],
-  ['Real bank files', 'Reading has only been tried on made-up statements.'],
-  ['Taking back a mistake', 'A cash payment, a supplier’s credit note or a bill added by mistake. Done in the sample; the API is being changed to match, along with GST on staff food.']];
+  ['Real bank files', 'Reading has only been tried on made-up statements.']];
 const DECIDED = [
   ['Stages before an invoice or bill are optional', 'Quote, proforma, sales order, then invoice. Purchase order, then bill. Only the template changes, and documents can be attached at each stage.'],
   ['Attachments on a statement line', 'A clip on every line under Accounts, so a small expense can have its receipt without opening another page.'],
-  ['Taking something back', 'In an open month it goes, with its reversal on record. In a closed month the opposite counts from today. In an audited year it is refused.'],
+  ['Taking something back', 'Works in the sample and the API. In an open month it goes, with its reversal on record. In a closed month the opposite counts from today. In an audited year it is refused.'],
   ['Books works without Zoho', 'Books keeps every record itself. Zoho is only a reference to check against, for the true figures and for compliance.'],
   ['Accounts are named by bank', 'Such as ICICI Account 4417, IDFC Account 9082 and HDFC Card 3310. No savings accounts, as a company doesn’t have one.'],
   ['Monthly closing can be undone', 'Any closed month can be reopened, changed and closed again.'],

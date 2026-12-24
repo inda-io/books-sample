@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
-  <link rel="stylesheet" href="css/books.css?v=1a63b674">
+  <link rel="stylesheet" href="css/books.css?v=74ea7c1d">
 </head>
 <body>
 <main id="app" v-cloak>
@@ -29,8 +29,8 @@
         <label :class="{ bad: why('head') }">Account<select v-model="w.head" @change="look2"><optgroup v-for="k in d.kinds" :label="k"><option v-for="c in d.chart.filter(c => c.kind === k)" :value="c.name">{{ c.name }}</option></optgroup></select><em v-if="why('head')">{{ why('head') }}</em></label>
         <label v-if="d.can.date" :class="{ bad: why('date') }">Date<input type="date" v-model="w.date" :max="d.today" @change="look2"><em v-if="why('date')">{{ why('date') }}</em></label>
         <label v-if="d.can.gst">GST in the total<select v-model.number="w.rate" @change="look2"><option v-for="n in withRate(d.rates, w.rate)" :value="n">{{ n ? n + '%' : 'None' }}</option></select></label></div>
-      <label class="check" v-if="d.can.gst && w.rate && !d.blocked.includes(w.head)"><input type="checkbox" v-model="w.claim" @change="look2"> Claim the GST back</label>
-      <p class="hint" v-if="d.can.gst && w.rate && !d.blocked.includes(w.head) && w.claim">Only with a bill that shows the supplier’s GST number.</p>
+      <label class="check" v-if="claimable"><input type="checkbox" v-model="w.claim" @change="look2"> Claim the GST back</label>
+      <p class="hint" v-if="claimable && w.claim">Only with a bill that shows the supplier’s GST number.</p>
       <p class="hint" v-if="d.blocked.includes(w.head) && d.e.gst">GST on {{ w.head.toLowerCase() }} can’t be claimed back, so it counts as part of the cost.</p>
       <p class="hint" v-if="d.can.invoice">A sent invoice keeps its amount, date and GST. To reduce it, <a :href="'invoices.html?id=' + d.e.id">add a credit note</a>.</p>
       <p class="hint" v-else-if="d.can.tds">TDS was kept back on this bill, and it stays the same here. To change the GST or the TDS, <a :href="'bills.html?id=' + d.e.id">open the bill</a>.</p>
@@ -44,14 +44,14 @@
     <take-back v-if="taking" title="Take this out of the books?" :whys="whys.bill" button="Take it out" :wrong="taking.wrong" @go="takeOut" @back="taking = null">Everything it posted is reversed, with any cash payment.{{ d.out.later ? ' Its month is closed or a journal corrects it, so this counts from today.' : '' }}</take-back>
   </template>
 </main>
-<script src="lib/vue-3.5.13.js?v=1a63b674"></script>
-<script src="js/data.js?v=1a63b674"></script>
-<script src="js/engine.js?v=1a63b674"></script>
-<script src="js/invoicing.js?v=1a63b674"></script>
-<script src="js/deals.js?v=1a63b674"></script>
-<script src="js/api.js?v=1a63b674"></script>
-<script src="js/layout.js?v=1a63b674"></script>
-<script src="js/papers.js?v=1a63b674"></script>
-<script src="js/fix.js?v=1a63b674"></script>
+<script src="lib/vue-3.5.13.js?v=74ea7c1d"></script>
+<script src="js/data.js?v=74ea7c1d"></script>
+<script src="js/engine.js?v=74ea7c1d"></script>
+<script src="js/invoicing.js?v=74ea7c1d"></script>
+<script src="js/deals.js?v=74ea7c1d"></script>
+<script src="js/api.js?v=74ea7c1d"></script>
+<script src="js/layout.js?v=74ea7c1d"></script>
+<script src="js/papers.js?v=74ea7c1d"></script>
+<script src="js/fix.js?v=74ea7c1d"></script>
 </body>
 </html>

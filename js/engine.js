@@ -353,7 +353,7 @@
     if (e.gone) return { no: `This was taken out of the books on ${dayName(e.gone.on)}.` };
     if (isAudited(s, e.date)) return { no: FINAL, audited: true };
     const spend = e.kind === 'spend', shut = own(s, e).some(j => isClosed(s, j.date)) || s.journals.some(j => j.fixes === e.id);
-    return { head: true, date: spend && !shut, gst: spend && !taxKept(e) && (!e.items || e.items.length === 1), shut, invoice: !!e.no, tds: spend && taxKept(e) };
+    return { head: true, date: spend && !shut, gst: spend && !taxKept(e) && (!e.items || e.items.length === 1), claim: spend && gstOf(e) > 0, shut, invoice: !!e.no, tds: spend && taxKept(e) };
   }
   const nowOf = e => ({ head: headOf(e), date: e.date, rate: e.items && e.items.length === 1 ? e.items[0].rate : e.rate, claim: !e.noitc, ...e.fixed });
   function apply(e, w) {
@@ -393,7 +393,7 @@
   function removable(s, e) {
     if (e.kind === 'move' || e.no) return { no: e.no ? 'A sent invoice stays. Use a credit note.' : 'Undo its match on Accounts.' };
     if (e.gone) return { no: 'This is already taken out.' };
-    if (isAudited(s, e.date)) return { no: FINAL };
+    if (own(s, e).some(j => isAudited(s, j.date))) return { no: FINAL }; // its cash may be older than the entry, whose date can be corrected
     if (e.paid.some(p => p.line)) return { no: 'A payment from the bank is matched to this. Undo that match on Accounts first.' };
     if (e.adj.some(a => a.type === 'credit' && !a.back && !a.undoes)) return { no: 'Take back their credit note first.' };
     return { later: own(s, e).some(j => isClosed(s, j.date)) || s.journals.some(j => j.fixes === e.id) };
@@ -411,7 +411,8 @@
     if (can.no) return { wrong: [['head', can.no]] };
     if (want.head) w.head = want.head;
     if (can.date && want.date) w.date = want.date;
-    if (can.gst) { w.rate = +(want.rate ?? was.rate); w.claim = !!(want.claim ?? was.claim); }
+    if (can.gst) w.rate = +(want.rate ?? was.rate);
+    if (can.gst || can.claim) w.claim = !!(want.claim ?? was.claim);
     if (NO_CREDIT.includes(w.head) && e.kind === 'spend' && (w.rate || gstOf(e))) w.claim = false;
     if (!chart(s).some(c => c.name === w.head)) wrong.push(['head', 'Choose an account from the list.']);
     if (e.kind === 'spend' && GST_HEADS.includes(w.head)) wrong.push(['head', 'Change the GST below instead.']);
