@@ -48,7 +48,7 @@ const ROAD = [
   ['done', 'Sample screens', 'Online, ready to try'],
   ['done', 'Database and API', 'First version built'],
   ['done', 'API catches up', 'Does what the sample does, tested on made-up data'],
-  ['next', 'Real screens', 'Accounts and Add a statement work. The others follow'],
+  ['next', 'Real screens', 'Accounts, Add a statement and Invoices work. Bills come next'],
   ['', 'Your own books', 'Read from Zoho, 2026–27'],
   ['', 'Run beside Zoho', 'Until you, accountant and CA are happy']];
 const WAIT = [
@@ -86,11 +86,11 @@ const ASK = {
     ['From which dates did the 1%, 1.5%, 6% and 7.5% GST rates apply, and when did 28% fully end?', 'Not confirmed. A company can turn each one on.'],
     ['If an audited year has the right amount under the wrong account, is a journal in the current year the right fix?', 'That is the only way Books allows, as an audited year can’t change.']]};
 const BUILD = [
-  ['Real screens', 'Accounts and Add a statement are done: they run on the API and do the same as the sample. Next are invoices and bills, then Manage.'],
+  ['Real screens', 'Accounts, Add a statement and Invoices, with quotes and orders, are done: they run on the API and do the same as the sample. Next are bills, then Manage.'],
   ['Sign-in', 'Works with the real Inda on a developer’s computer. Signing out there is still to be tried, and so is a second person.'],
   ['Who may open the books', 'A page under Manage to add and remove people. Until then it is done by the developer.'],
   ['Remove an older statement', 'Works right after adding it. The list of earlier statements comes with Manage.'],
-  ['Invoice PDF', 'Its own button that downloads the file, apart from Print. The sample only shows a note.'],
+  ['Invoice PDF', 'Its own button that downloads the file, apart from Print. Until then the real page saves a PDF through the browser’s print window.'],
   ['Real bank files', 'Excel, old and new, CSV and web pages named .xls can be read. Only tried on made-up statements so far; PDF isn’t read.']];
 const DECIDED = [
   ['Sign-in', 'With an Inda account. Inda says who someone is; the company’s own list says who may open its books, and removing someone works at once.'],
@@ -113,9 +113,11 @@ const DECIDED = [
   ['Where it lives', 'books.inda.io, on Postgres and .NET. The code is private; only the sample screens and this tracker are public.']];
 const LATER = [
   ['Reopening an audited year', 'Only for the rare case where the filing itself is revised. To decide: who may do it, what proof is kept, and how the first filed version is preserved.'],
+  ['Watch on compliance news', 'A daily look at official GST, TDS and company law pages, with a weekly summary. It tells the developer what to change, and never changes a rule by itself. Not for users.'],
+  ['Many companies', 'Recommended: shared tables rather than a schema per client, each row marked with its company and guarded by the database. That part is built. To come: one person in several companies, rights by role, sign-up, and taking a company’s books out.'],
   ['Assistant on your own AI key', 'Planned, not started. It comes after the real screens work on your books. To decide: which provider, whether chats are kept, whether the accountant gets it.'],
   ['CFO view', 'What changed, why, and what to look at.'],
-  ['Repeating invoices', ''], ['Printable credit notes, and debit notes', ''], ['Really sending email and WhatsApp', ''],
+  ['Repeating invoices', ''], ['Printable credit notes, and debit notes', ''], ['Really sending email and WhatsApp', 'For now Books records it as sent, then opens the message in your own email or WhatsApp. You attach the PDF.'],
   ['Reading bills from a photo, and PDF statements', ''], ['E-invoicing and exports', ''], ['Who may close a month', '']];
 
 const $ = id => document.getElementById(id), row = ([a, b]) => `<li><b>${a}</b>${b}</li>`;
