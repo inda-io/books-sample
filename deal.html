@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quotes and orders – Books</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="css/books.css">
+</head>
+<body>
+<main id="app" v-cloak>
+  <template v-if="step === 'edit' && d && q">
+    <div class="head noprint"><h1>{{ title }}</h1><p class="waiting" role="status">{{ said }}</p></div>
+    <div class="tabs noprint kinds" role="group" aria-label="What to make" v-if="!d.deal && d.stage !== 'purchase'"><button type="button" v-for="[k, t] in [['quote', 'Quote'], ['proforma', 'Proforma'], ['order', 'Sales order'], ['invoice', 'Invoice']]" :aria-pressed="(d.stage || 'invoice') === k" @click="become(k)">{{ t }}</button></div>
+    <div class="desk">
+      <writer :key="d.stage" :d="d" :q="q" :us="us" :lists="lists" :names="names" :tried="tried" @quote="quote" @keep="keep"></writer>
+      <aside class="beside">
+        <h2>{{ q.no }}</h2>
+        <p>{{ q.rev > 1 ? 'This goes out as revision ' + q.rev + '. The earlier one is kept.' : 'It gets this number when you send it.' }}<template v-if="q.until"> Open until {{ long(q.until) }}.</template></p>
+        <p>{{ d.stage === 'purchase' ? 'Your books don’t change until their bill comes.' : 'Your books don’t change until there is an invoice.' }}</p>
+        <div class="trouble" role="alert" v-if="tried && q.wrong.length"><strong>Before you send it</strong><ul><li v-for="w in q.wrong">{{ w[1] }}</li></ul></div>
+        <div class="acts" v-if="!sending"><button type="button" class="main" @click="ask">Send</button><button type="button" class="quiet" @click="leave">Finish later</button></div>
+        <sender v-else :to="d.person.email" :text="message" :files="d.files" :button="'Send ' + q.no" @send="send" @back="sending = false"></sender>
+        <files :files="d.files" :sends="true" @add="addFiles" @remove="dropFile" @share="shareFile"></files>
+      </aside>
+    </div>
+  </template>
+
+  <template v-if="step === 'view'">
+    <template v-if="!e"><h1>There’s no such document</h1><p class="acts"><a class="main" href="invoices.html?deals">See quotes and orders</a></p></template>
+    <template v-else>
+    <div class="head noprint"><h1>{{ doc.no }} {{ buy ? 'to' : 'for' }} {{ e.who }}</h1><a class="second" :href="'deal.html?copy=' + e.id">Make another like this</a></div>
+    <trail :steps="e.trail" :deal="e.id" :at="doc.no"></trail>
+    <div class="desk">
+      <paper :x="doc" :stage="doc.stage"></paper>
+      <aside class="beside">
+        <template v-if="old"><h2>An earlier document</h2><p class="said" role="status">{{ said }}</p><p>{{ doc.name }} is kept as it was sent on {{ longDay(doc.date) }}.</p><p><a class="quiet" :href="'deal.html?id=' + e.id">Go to {{ last.name }}</a></p><div class="acts"><outputs @pdf="pdf"></outputs></div></template>
+        <template v-else>
+        <h2 :class="'st-' + e.state">{{ e.status }}</h2>
+        <p class="said" role="status">{{ said }}</p>
+        <dl class="sums"><div><dt>Total</dt><dd>{{ money(e.total) }}</dd></div>
+          <div v-for="m in e.made"><dt><a class="quiet" :href="(buy ? 'bills' : 'invoices') + '.html?id=' + m.id">{{ buy ? 'Bill ' : '' }}{{ m.no }}</a>, {{ day(m.date) }}{{ m.cancelled ? ', cancelled' : '' }}</dt><dd>{{ m.cancelled ? money(0) : money(-m.total) }}</dd></div>
+          <div class="total" v-if="!e.over" ><dt>{{ buy ? 'Still to be billed' : 'Still to invoice' }}</dt><dd>{{ money(e.left) }}</dd></div></dl>
+        <template v-if="!sending">
+          <div class="acts" v-if="e.next.length"><a class="main" :href="go(e.next[0])">{{ word(e.next[0]) }}</a><a v-for="k in e.next.slice(1)" class="second" :href="go(k)">{{ word(k) }}</a></div>
+          <p class="hint" v-if="e.next.length > 1">Each one starts from this. Skip any you don’t need.</p>
+          <div class="acts"><button type="button" class="second" v-if="!e.over" @click="again">Send again</button><outputs @pdf="pdf"></outputs></div>
+          <div class="acts"><a class="quiet" v-if="!e.over && !e.made.some(m => !m.cancelled)" :href="go(e.stage)">Change it</a><button type="button" class="quiet" v-if="!e.over" @click="end(true)">{{ e.made.some(m => !m.cancelled) ? (buy ? 'Nothing more to bill' : 'Nothing more to invoice') : 'Not going ahead' }}</button><button type="button" class="quiet" v-if="e.state === 'ended'" @click="end(false)">Open it again</button></div>
+          <p class="hint" v-for="x in last.sent">Sent {{ { email: 'by email', whatsapp: 'on WhatsApp', self: 'by hand' }[x.how] }} on {{ day(x.on) }}</p>
+        </template>
+        <sender v-else :to="last.buyer.email" :text="message" :files="e.files.filter(f => !f.sent)" button="Send again" @send="resend" @back="sending = false"></sender>
+        <template v-if="e.docs.some(earlier)"><h3>Earlier versions</h3><p v-for="(x, i) in e.docs"><a v-if="earlier(x)" class="quiet" :href="'deal.html?id=' + e.id + '&doc=' + i">{{ x.name }}, {{ day(x.date) }}</a></p></template>
+        </template>
+        <files :files="e.files" :here="last.no" :sends="!e.over" @add="attach" @remove="detach" @share="share"></files>
+      </aside>
+    </div>
+    </template>
+  </template>
+</main>
+<script src="lib/vue-3.5.13.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/invoicing.js"></script>
+<script src="js/deals.js"></script>
+<script src="js/api.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/papers.js"></script>
+<script src="js/deal.js"></script>
+</body>
+</html>

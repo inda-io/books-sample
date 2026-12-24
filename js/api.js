@@ -1,11 +1,12 @@
 /* Stands in for the server's /api. Pages call only this, and never work out money themselves.
    In the real app each function becomes a fetch(), and engine.js becomes C# in the Domain project. */
 (function (g) {
-  const B = g.Books, KEY = 'books-ux-12', rs = B.rs;
+  const B = g.Books, KEY = 'books-ux-13', rs = B.rs;
   let s;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch { /* start afresh */ }
-  if (!s) s = B.start();
-  s.imports ||= []; s.layouts ||= {};
+  const D = g.Deals;
+  if (!s) s = D.sample(B.start());
+  s.imports ||= []; s.layouts ||= {}; s.deals ||= [];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private window */ } };
   const copy = x => JSON.parse(JSON.stringify(x));
   const abs = Math.abs, line = id => s.lines.find(l => l.id === id);
@@ -32,13 +33,20 @@
     }
     if (x.kind === 'arrived') set('This is the other side of your transfer.', '', 'Match');
     if (x.kind === 'interest') { q.books = 'Interest'; q.total = amt; set('This is interest from the bank.', 'It counts as income, with no GST.', 'Record interest'); }
-    if (x.kind === 'unknown') set('What was this?', 'Nothing in your book matches it yet. Pick one and it’s added for you.');
+    // An open order for exactly this amount explains it better than a part payment or an advance on another invoice.
+    if (['unknown', 'part', 'over'].includes(x.kind)) {
+      if (x.kind === 'unknown') set('What was this?', 'Nothing in your book matches it yet. Pick one and it’s added for you.');
+      const side = l.amt > 0 ? 'sell' : 'buy', open = s.deals.filter(d => d.side === side && !['done', 'ended'].includes(D.state(s, d))), tds = d => (s.contacts[d.who] || {}).tds || 0;
+      const same = d => { const n = D.left(s, d).total, y = D.latest(d); return n === amt || (tds(d) && Math.abs(n - y.base * tds(d) / 100 * n / y.total - amt) <= 100); };
+      const theirs = open.filter(d => B.known(s, d.who, l.text.toUpperCase())), d = theirs.find(same) || (x.kind === 'unknown' && (theirs[0] || open.find(same)));
+      if (d) { Object.assign(q, { kind: 'unknown', gap: 0, entries: [], books: '', who: '' }); const y = D.latest(d); q.deal = { id: d.id, side, no: y.no }; set(same(d) ? `This looks like payment for ${y.no}.` : `${d.who} has ${y.no} open.`, side === 'sell' ? 'Make its invoice, for all of it or a part, and this payment will match.' : 'Add their bill and this payment will match.'); }
+    }
     if (x.kind === 'refund') { q.total = amt; const { refund } = B.over(e); set(e.kind === 'earn' ? `This gives ${e.who} their money back.` : `This is your money back from ${e.who}.`, refund === amt ? `It settles the credit note on ${what}.` : refund ? `It settles the credit note and the extra paid on ${what}.` : `It returns the advance on ${what}.`, 'Match'); }
     if (x.kind === 'exact') set('This matches exactly.', '', 'Match');
     if (x.kind === 'split') set(`This pays ${x.parts.length} invoices.`, x.parts.map(p => `${label(p.e)} is ${rs(p.amt)}`).join(', ') + '.', 'Match both');
     if (x.kind === 'round') set(`${rs(abs(gap))} ${gap > 0 ? 'less' : 'more'} than ${what}.`, 'They rounded the amount.', 'Round it off', 'Rounding');
-    if (x.kind === 'part') set(`Looks like a part payment from ${e.who}.`, `${rs(gap)} stays due on ${what}.`, `Match, keep ${rs(gap)} due`, 'Still due');
-    if (x.kind === 'over') set(`${rs(abs(gap))} more than ${what}.`, 'The extra can stay as an advance.', 'Match, keep the advance', 'Advance');
+    if (x.kind === 'part' && !q.deal) set(`Looks like a part payment from ${e.who}.`, `${rs(gap)} stays due on ${what}.`, `Match, keep ${rs(gap)} due`, 'Still due');
+    if (x.kind === 'over' && !q.deal) set(`${rs(abs(gap))} more than ${what}.`, 'The extra can stay as an advance.', 'Match, keep the advance', 'Advance');
     if (x.kind === 'fee') set(`${rs(gap)} short. Looks like the gateway kept its fee.`, `That’s ${rs(gap - x.adj.gst)} plus ${rs(x.adj.gst)} GST, and you can claim the GST back.`, `Add fee to ${what}`, 'Gateway fee');
     if (x.kind === 'tds' && e.kind === 'earn') set(`${rs(gap)} short. Looks like ${e.who} deducted ${x.rate}% TDS.`, `That’s ${x.rate}% of ${rs(e.base)}, the price before GST. It counts towards your income tax.`, `Add TDS to ${what}`, `TDS ${x.rate}%`);
     if (x.kind === 'tds' && e.kind === 'spend') set(`You paid ${rs(gap)} less than the bill. Looks like you deducted ${x.rate}% TDS.`, `You now owe that ${rs(gap)} to the government, by ${long(Invoicing.tdsDue(l.date.slice(0, 7)))}.`, 'Add TDS to this bill', `TDS ${x.rate}%`);
@@ -70,12 +78,23 @@
     const v = view(e), due = dueOn(e), late = Math.round((Date.parse(s.today) - Date.parse(due)) / 864e5), c = s.contacts[e.who] || {}, credited = B.sum(e.adj.filter(a => a.type === 'credit'), a => a.amt);
     const items = e.items && e.kind === 'earn' ? e.items : [{ what: e.what, code: '', qty: 1, price: e.base, rate: e.rate, amt: e.base, gst: B.gstOf(e) }];
     const at = bank[e.id], state = !v.balance ? (credited === v.total ? 'cancelled' : 'settled') : v.balance < 0 ? (B.over(e).refund ? 'back' : 'advance') : at ? 'seen' : late > 0 ? 'late' : 'due';
-    return { ...v, audited: B.isAudited(s, e.date), over: B.over(e), now: B.person(s, e.who) === e.who ? '' : B.person(s, e.who), room: v.total - credited, counts: e.date, date: e.billDate || e.date, due, late, state, at: at || null, credited, items: copy(items), taxes: I.taxRows(e.items || items, e.inter), words: I.words(v.total), buyer: copy(e.buyer || { name: e.who, ...c }), seller: copy(e.seller || B.seller(s)), adj: copy(e.adj), stateName: I.STATES[(e.buyer || c).state || ((e.buyer || c).gstin || '').slice(0, 2)] || '' };
+    return { ...v, audited: B.isAudited(s, e.date), over: B.over(e), now: B.person(s, e.who) === e.who ? '' : B.person(s, e.who), room: v.total - credited, counts: e.date, date: e.billDate || e.date, due, late, state, at: at || null, credited, files: filesOf(e), trail: e.deal ? trail(D.deal(s, e.deal)) : null, items: copy(items), taxes: I.taxRows(e.items || items, e.inter), words: I.words(v.total), buyer: copy(e.buyer || { name: e.who, ...c }), seller: copy(e.seller || B.seller(s)), adj: copy(e.adj), stateName: I.STATES[(e.buyer || c).state || ((e.buyer || c).gstin || '').slice(0, 2)] || '' };
   }
   /* Customers and suppliers: everyone in the book, and anyone added in Settings */
+  /* ---- before the invoice or bill ---- */
+  const filesOf = x => copy([...(x.docs ? [] : (x.deal ? D.deal(s, x.deal).files.map(f => ({ ...f, own: false })) : [])), ...(x.files || []).map(f => ({ ...f, own: !f.sent && !(x.adj && B.own(s, x).some(j => B.isClosed(s, j.date))) }))]);
+  const trail = d => D.PATH[d.side].map(k => { const n = d.docs.map(x => x.stage).lastIndexOf(k); return { stage: k, name: D.STAGES[k].name, no: n < 0 ? '' : d.docs[n].no, doc: n, made: ['invoice', 'bill'].includes(k) ? s.entries.filter(e => e.deal === d.id).map(e => ({ id: e.id, no: e.no || e.ref || 'Bill' })) : [] }; });
+  function dealRow(d) {
+    const x = D.latest(d), state = D.state(s, d), rest = D.left(s, d).total, buy = d.side === 'buy', word = buy ? 'bill' : 'invoice';
+    const status = { ended: D.made(s, d).length ? `Closed, nothing more to ${word}` : 'Not going ahead', done: buy ? 'Billed in full' : 'Invoiced in full', part: buy ? 'Partly billed' : 'Partly invoiced', expired: `Expired on ${long(x.until)}`, open: { quote: `Open until ${long(x.until || x.date)}`, proforma: 'Waiting for payment', order: 'To invoice', purchase: 'Waiting for their bill' }[x.stage] }[state];
+    return { id: d.id, side: d.side, who: d.who, stage: x.stage, name: D.STAGES[x.stage].name, no: x.no, date: x.date, what: x.items[0].what + (x.items.length > 1 ? ` and ${x.items.length - 1} more` : ''), total: x.total, left: rest, state, status, over: ['done', 'ended'].includes(state) };
+  }
+  const dealRows = side => s.deals.filter(d => d.side === side).map(dealRow).sort((a, b) => a.over - b.over || (a.date < b.date ? 1 : -1));
+  const draftRow = d => ({ id: d.id, who: d.who, name: D.STAGES[d.stage || 'invoice'].name, page: d.stage ? 'deal.html' : 'invoices.html', what: d.lines.map(l => l.what).filter(Boolean).join(', '), total: I.invoice(s, d).total });
+  function sendFiles(x, at) { x.files.forEach(f => { if (f.share && !f.sent) f.sent = at; }); }
   const roleOf = e => e.kind === 'earn' && e.what !== 'Interest' ? 'customer' : e.kind === 'spend' && e.what !== 'Salaries' && e.who !== 'Cash count' ? 'supplier' : '';
   const names = role => [...new Set([...s.entries.filter(e => e.who && roleOf(e) === role).map(e => B.person(s, e.who)), ...Object.keys(s.contacts).filter(w => s.contacts[w].role === role && !s.contacts[w].joined)])].sort((a, b) => a.localeCompare(b));
-  const freshInvoice = x => ({ id: null, who: '', person: { gstin: '', state: '', address: '', email: '' }, date: s.today, terms: s.us.terms, lines: [{ what: '', code: '', qty: 1, price: '', rate: 18 }], from: null, ...x });
+  const freshInvoice = x => ({ id: null, who: '', person: { gstin: '', state: '', address: '', email: '' }, date: s.today, terms: s.us.terms, ref: '', files: [], lines: [{ what: '', code: '', qty: 1, price: '', rate: 18 }], from: null, ...x });
   const personOf = who => { const c = s.contacts[who] || {}; return { gstin: c.gstin || '', state: c.state || '', address: c.address || '', email: c.email || '', pan: c.pan || '' }; };
   const asLine = i => ({ what: i.what, code: i.code, qty: i.qty, price: ui.plain(i.price), rate: i.rate });
   function keepPerson(who, p, x = {}) {
@@ -97,7 +116,7 @@
   g.api = {
     today: () => s.today,
     company: () => s.company,
-    reset() { s = B.start(); s.imports = []; s.layouts = {}; save(); },
+    reset() { s = D.sample(B.start()); s.imports = []; s.layouts = {}; save(); },
     /* Opens on last month until it is finished, then on this month. */
     startPeriod() { const last = B.addMonths(s.today.slice(0, 7), -1); return s.lines.some(l => B.open(l) && l.date.startsWith(last)) ? last : s.today.slice(0, 7); },
     hasAccount: id => !!B.account(s, id),
@@ -201,7 +220,7 @@
     /* ---- invoices ---- */
     invoices(key) {
       const p = B.period(key), bank = seen(), all = s.entries.filter(invoiceLike).map(e => paper(e, bank)).sort((a, b) => a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.no < b.no ? 1 : -1), unpaid = all.filter(e => e.balance).sort((a, b) => a.due < b.due ? -1 : 1);
-      return done({ unpaid, rows: all.filter(e => within(e.date, p)), drafts: s.drafts.map(d => ({ id: d.id, who: d.who, what: d.lines.map(l => l.what).filter(Boolean).join(', '), total: I.invoice(s, d).total })),
+      return done({ unpaid, rows: all.filter(e => within(e.date, p)), drafts: s.drafts.filter(d => d.stage !== 'purchase').map(draftRow), deals: dealRows('sell'),
         sums: { due: B.sum(unpaid, e => Math.max(e.balance, 0)), back: B.sum(unpaid, e => e.over.refund), advance: B.sum(unpaid, e => e.over.advance), late: B.sum(unpaid.filter(e => e.state === 'late'), e => e.balance), seen: unpaid.filter(e => e.state === 'seen').length } });
     },
     us: () => B.seller(s),
@@ -209,13 +228,21 @@
     paper: id => { const e = B.entry(s, id); return done(e ? paper(e) : null); },
     lists: () => done({ customers: names('customer'), suppliers: names('supplier'), things: s.things, cats: B.CATS.filter(c => c !== 'Salaries').concat('Other'), rates: I.ratesOn(s) }),
     person: said => { const who = B.person(s, said); return done(s.contacts[who] ? { who, ...personOf(who), terms: s.contacts[who].terms ?? s.us.terms, last: (s.entries.filter(e => e.kind === 'spend' && e.who === who).pop() || {}).what || '', rate: (s.entries.filter(e => e.who === who).pop() || {}).rate } : null); },
-    draft({ id, copy: like, from }) {
-      const saved = s.drafts.find(d => d.id === id), e = B.entry(s, like || from);
+    draft({ id, copy: like, from, deal }) {
+      const saved = s.drafts.find(d => d.id === id || (deal && !d.stage && d.deal === deal)), it = deal && D.deal(s, deal), e = B.entry(s, like || from);
       if (saved) return done(saved);
+      if (it) { // everything not invoiced yet; the owner can lower the quantities to invoice a part
+        const x = D.latest(it), rest = D.left(s, it).lines, who = B.person(s, it.who), p = personOf(who);
+        return done(freshInvoice({ who, person: { ...p, address: p.address || x.buyer.address || '', email: p.email || x.buyer.email || '' }, terms: x.terms, ref: x.ref, deal, lines: rest.filter(l => l.qty).map(l => ({ ...asLine(x.items[l.of]), qty: l.qty, of: l.of })) }));
+      }
       if (!e) return done(freshInvoice());
       return done(freshInvoice({ who: B.person(s, e.who), person: personOf(B.person(s, e.who)), terms: (s.contacts[B.person(s, e.who)] || {}).terms ?? s.us.terms, lines: paper(e).items.map(asLine), from: from || null }));
     },
-    quote: d => done(I.invoice(s, d)),
+    quote(d) {
+      const q = I.invoice(s, d), it = d.deal && D.deal(s, d.deal); if (!it) return done(q);
+      const now = D.left(s, it).lines, x = D.latest(it), used = of => B.sum(q.real.filter(i => i.of === of), i => i.qty);
+      return done({ ...q, deal: { id: it.id, no: x.no, files: filesOf(it).map(f => ({ ...f, own: false })), over: now.some(l => used(l.of) > l.qty + 1e-6), rest: Math.round(B.sum(now, l => { const i = x.items[l.of]; return (i.amt + i.gst) * Math.max(0, l.qty - used(l.of)) / i.qty; })) } });
+    },
     saveDraft(d) {
       const x = copy(d);
       if (!x.id) x.id = 'D' + (1 + Math.max(0, ...s.drafts.map(o => +o.id.slice(1))));
@@ -230,14 +257,15 @@
       const who = B.person(s, d.who.trim()), rates = [...new Set(q.real.map(i => i.rate))];
       keepPerson(who, d.person, { terms: +d.terms });
       const e = (d.from && B.entry(s, d.from)) || { id: q.no, kind: 'earn', adj: [], paid: [] };
-      Object.assign(e, { no: q.no, date: d.date, due: q.due, who, what: q.real[0].what + (q.real.length > 1 ? ` and ${q.real.length - 1} more` : ''), base: q.base, rate: rates.length === 1 ? rates[0] : null, items: q.real, inter: q.inter, seller: B.seller(s), buyer: { name: who, ...copy(d.person), gstin: I.gstNumber(d.person.gstin).value || '', state: q.state }, sent: [{ on: s.today, how }] });
+      Object.assign(e, { no: q.no, date: d.date, due: q.due, who, what: q.real[0].what + (q.real.length > 1 ? ` and ${q.real.length - 1} more` : ''), base: q.base, rate: rates.length === 1 ? rates[0] : null, items: q.real, inter: q.inter, seller: B.seller(s), buyer: { name: who, ...copy(d.person), gstin: I.gstNumber(d.person.gstin).value || '', state: q.state }, sent: [{ on: s.today, how }], ref: (d.ref || '').trim(), files: [...(e.files || []), ...copy(d.files || []).map(f => ({ ...f, at: q.no }))], ...(d.deal ? { deal: d.deal } : {}) });
+      sendFiles(e, q.no);
       delete e.fromLine;
       if (!s.entries.includes(e)) s.entries.push(e);
       s.drafts = s.drafts.filter(x => x.id !== d.id);
       B.stamp(s, `Sent invoice ${q.no} to ${who}, ${rs(q.total)}, ${{ email: 'by email', whatsapp: 'on WhatsApp', self: 'to hand over yourself' }[how]}`);
       return done({ id: e.id });
     },
-    resend(id, how) { const e = B.entry(s, id); (e.sent ||= []).push({ on: s.today, how }); B.stamp(s, `Sent ${e.no} again`); return done(paper(e)); },
+    resend(id, how) { const e = B.entry(s, id); (e.sent ||= []).push({ on: s.today, how }); if (e.files) sendFiles(e, e.no); B.stamp(s, `Sent ${e.no} again`); return done(paper(e)); },
     message(d) { // the words that go with an invoice, before or after it has a number
       const e = d.no ? d : { ...I.invoice(s, d), who: d.who };
       return done(d.no && d.late > 0 ? `Hello, a reminder that invoice ${e.no} for ${rs(e.total)} was due on ${long(e.due)}. ${rs(e.balance)} is still to be paid. If you have already paid, please share the payment reference.\n\n${s.company}`
@@ -256,24 +284,68 @@
     },
     payCash(id) { const e = B.entry(s, id), amt = B.balance(e); e.paid.push({ acct: 'cash', amt, date: s.today }); B.stamp(s, `${(e.kind === 'earn') === (amt > 0) ? 'Received' : 'Paid'} ${rs(abs(amt))} in cash for ${e.no || e.who}`); return done(paper(e)); },
     cashNote: amt => amt >= I.CASH.take ? `The law doesn’t allow taking ${rs(I.CASH.take)} or more in cash. Ask for a bank payment.` : '',
+    /* ---- quotes, proformas, sales orders and purchase orders ---- */
+    stages: () => D.STAGES,
+    draftStage: id => (s.drafts.find(d => d.id === id) || {}).stage,
+    deal(id) {
+      const d = D.deal(s, id); if (!d) return done(null);
+      const r = dealRow(d), n = D.PATH[d.side].indexOf(r.stage);
+      return done({ ...r, docs: d.docs.map(x => ({ ...x, name: D.docName(x), stateName: I.STATES[x.buyer.state] || '', who: x.buyer.name })), files: filesOf(d), trail: trail(d), next: r.over ? [] : r.state === 'part' ? D.PATH[d.side].slice(-1) : D.PATH[d.side].slice(n + 1),
+        made: s.entries.filter(e => e.deal === id).map(e => ({ id: e.id, no: e.no || e.ref || 'Bill', date: e.date, total: B.totalOf(e), cancelled: !D.made(s, d).includes(e) })) });
+    },
+    /* Starting one: new, the next stage of a deal, a change to the stage it is at, or another like it */
+    dealDraft({ id, stage, deal, copy: like }) {
+      const saved = s.drafts.find(d => d.id === id || (deal && d.deal === deal && d.stage === stage)); if (saved) return done(saved);
+      const it = D.deal(s, deal || like), blank = { ...freshInvoice(), stage: stage || (it ? D.latest(it).stage : 'quote'), valid: 15, by: '', cat: '' };
+      if (!it) return done(blank);
+      const x = D.latest(it), who = B.person(s, it.who);
+      return done({ ...blank, who, person: { ...personOf(who), ...(s.contacts[who] ? {} : x.buyer) }, terms: x.terms, cat: x.cat, lines: x.items.map(asLine), ...(deal ? { deal, ref: x.ref, by: x.by } : {}) });
+    },
+    dealQuote: d => done(D.paper(s, d)),
+    sendDeal(d, how) {
+      const who = B.person(s, d.who.trim()), n = I.gstNumber(d.person.gstin), r = D.send(s, d, how, { who, seller: B.seller(s), buyer: { name: who, ...copy(d.person), gstin: n.value || '' } });
+      if (r.wrong) return done(r);
+      const had = s.contacts[who]; keepPerson(who, d.person, { ...(d.stage === 'purchase' ? {} : { terms: +d.terms }), ...(had ? {} : { role: d.stage === 'purchase' ? 'supplier' : 'customer' }) });
+      r.deal.files.push(...copy(d.files || []).map(f => ({ ...f, at: D.latest(r.deal).no }))); sendFiles(r.deal, D.latest(r.deal).no);
+      s.drafts = s.drafts.filter(x => x.id !== d.id && x.deal !== r.deal.id); // drafts of a later stage were made from the old document
+      B.stamp(s, `Sent ${D.STAGES[d.stage].name.toLowerCase()} ${r.no} to ${who}, ${rs(D.latest(r.deal).total)}`);
+      return done({ id: r.deal.id });
+    },
+    resendDeal(id, how) { const d = D.deal(s, id), x = D.latest(d); x.sent.push({ on: s.today, how }); sendFiles(d, x.no); B.stamp(s, `Sent ${x.no} again`); return done(true); },
+    endDeal(id, on) { const d = D.deal(s, id), x = D.latest(d); d.ended = on ? s.today : ''; if (on) s.drafts = s.drafts.filter(y => y.deal !== id); B.stamp(s, `${on ? 'Closed' : 'Opened again'} ${x.no}, ${d.who}`); return done(true); },
+    dealMessage(d) {
+      const q = d.docs ? D.latest(d) : { ...D.paper(s, d), stage: d.stage }, t = `${q.no} for ${rs(q.total)}`;
+      return done({ quote: `Hello, here is our quote ${t}. It is open until ${long(q.until || s.today)}. Tell us if you would like to go ahead.`, proforma: `Hello, here is proforma invoice ${t}. Please pay${s.us.upi ? ` to UPI ${s.us.upi}, or` : ''} to the bank account on it. The tax invoice follows.`,
+        order: `Hello, thank you for your order. Here is our confirmation ${t}.`, purchase: `Hello, please see our purchase order ${t}. Write ${q.no} on your bill.` }[q.stage] + `\n\n${s.company}`);
+    },
+    /* ---- attachments: any number, on a draft, a stage, an invoice or a bill. They are only for you unless marked to go along. ---- */
+    newFiles(list, at) { return done(list.map(name => ({ id: 'F' + (s.fileNo = (s.fileNo || 0) + 1), name, at: at || '', on: s.today, share: false, sent: '' }))); },
+    attach(id, list) { const x = D.deal(s, id) || B.entry(s, id), at = x.docs ? D.latest(x).no : x.no || ''; (x.files ||= []).push(...list.map(name => ({ id: 'F' + (s.fileNo = (s.fileNo || 0) + 1), name, at, on: s.today, share: false, sent: '' }))); B.stamp(s, `Attached ${list.join(', ')} to ${at || x.who}`); return done(filesOf(x)); },
+    detach(id, f) { const x = D.deal(s, id) || B.entry(s, id), it = filesOf(x).find(y => y.id === f); if (!it || !it.own) return done(filesOf(x)); x.files = x.files.filter(y => y.id !== f); B.stamp(s, `Removed the attachment ${it.name}`); return done(filesOf(x)); },
+    share(id, f, on) { const x = D.deal(s, id) || B.entry(s, id), it = (x.files || []).find(y => y.id === f); if (it && !it.sent) it.share = on; return done(filesOf(x)); },
     /* ---- bills ---- */
     bills(key) {
       const p = B.period(key), bank = seen(), all = s.entries.filter(billLike).map(e => paper(e, bank)).sort((a, b) => a.date < b.date ? 1 : -1), unpaid = all.filter(e => e.balance).sort((a, b) => a.due < b.due ? -1 : 1);
-      return done({ unpaid, rows: all.filter(e => within(e.date, p)), missing: s.entries.filter(e => e.kind === 'spend' && !e.bill).map(view).reverse(),
+      return done({ unpaid, rows: all.filter(e => within(e.date, p)), deals: dealRows('buy'), drafts: s.drafts.filter(d => d.stage === 'purchase').map(draftRow), missing: s.entries.filter(e => e.kind === 'spend' && !e.bill).map(view).reverse(),
         sums: { due: B.sum(unpaid, e => Math.max(e.balance, 0)), back: B.sum(unpaid, e => e.over.refund), advance: B.sum(unpaid, e => e.over.advance), late: B.sum(unpaid.filter(e => e.state === 'late'), e => e.balance), seen: unpaid.filter(e => e.state === 'seen').length } });
     },
-    billForm(id) {
-      const e = B.entry(s, id), base = { entry: null, who: '', person: personOf(''), what: '', ref: '', date: s.today, due: '', parts: [{ total: '', rate: 18 }], keep: true, claim: true, cash: false, file: '' };
+    billForm(id, deal) {
+      const e = B.entry(s, id), base = { entry: null, who: '', person: personOf(''), what: '', ref: '', date: s.today, due: '', parts: [{ total: '', rate: 18 }], keep: true, claim: true, cash: false, file: '', files: [], deal: '' }, it = D.deal(s, deal);
+      if (it) { const x = D.latest(it), part = D.left(s, it).share, by = {}; x.items.forEach(i => { by[i.rate] = (by[i.rate] || 0) + i.amt + i.gst; }); return done({ ...base, deal, who: it.who, person: personOf(it.who), what: x.cat, parts: Object.entries(by).map(([rate, amt]) => ({ total: ui.plain(Math.round(amt * part)), rate: +rate })) }); }
       if (!e) return done(base);
-      return done({ ...base, entry: e.id, who: e.who, person: personOf(e.who), what: B.CATS.includes(e.what) ? e.what : 'Other', ref: e.ref || '', date: e.billDate || e.date, due: e.due || '', parts: e.items ? e.items.map(i => ({ total: ui.plain(i.amt + i.gst), rate: i.rate })) : [{ total: ui.plain(B.totalOf(e)), rate: e.bill ? e.rate : 0 }], claim: !e.noitc, file: e.file || '' });
+      return done({ ...base, entry: e.id, who: e.who, person: personOf(e.who), what: B.CATS.includes(e.what) ? e.what : 'Other', ref: e.ref || '', date: e.billDate || e.date, due: e.due || '', parts: e.items ? e.items.map(i => ({ total: ui.plain(i.amt + i.gst), rate: i.rate })) : [{ total: ui.plain(B.totalOf(e)), rate: e.bill ? e.rate : 0 }], claim: !e.noitc, file: e.file || '', files: copy(e.files || []), deal: e.deal || '' });
     },
-    billQuote: d => done(I.bill(s, d)),
+    billQuote(d) {
+      const q = I.bill(s, d), it = d.deal && D.deal(s, d.deal), rest = it && D.left(s, it, d.entry).total;
+      return done({ ...q, po: it ? { files: filesOf(it).map(f => ({ ...f, own: false })), id: it.id, no: D.latest(it).no, total: D.latest(it).total, left: rest, diff: q.total - rest } : null,
+        orders: it || !d.who.trim() ? [] : dealRows('buy').filter(r => !r.over && B.person(s, r.who) === B.person(s, d.who.trim())) });
+    },
     saveBill(d) {
       const q = I.bill(s, d); if (q.wrong.length) return done({ wrong: q.wrong });
       const old = d.entry && B.entry(s, d.entry), who = old && old.who === d.who.trim() ? old.who : B.person(s, d.who.trim()), rates = [...new Set(q.items.map(i => i.rate))], had = old && old.bill, was = old && B.totalOf(old);
       keepPerson(who, d.person);
       const e = old || B.create(s, { kind: 'spend', date: q.counts, who, what: d.what, base: q.base, items: q.items });
-      Object.assign(e, { who, what: d.what, date: q.counts, due: q.due, ref: d.ref.trim(), base: q.base, rate: rates.length === 1 ? rates[0] : null, items: q.items, inter: q.inter, bill: true, noitc: !!q.gst && !q.claim, file: d.file });
+      Object.assign(e, { who, what: d.what, date: q.counts, due: q.due, ref: d.ref.trim(), base: q.base, rate: rates.length === 1 ? rates[0] : null, items: q.items, inter: q.inter, bill: true, noitc: !!q.gst && !q.claim, file: d.file, files: copy(d.files || []), ...(d.deal ? { deal: d.deal } : {}) });
       delete e.fromLine; if (q.counts !== d.date) e.billDate = d.date; else delete e.billDate;
       e.adj = q.paid ? [] : e.adj.filter(a => a.type !== 'tds');
       if (q.tds) e.adj.push({ type: 'tds', rate: q.rule.rate, amt: q.tds, label: `TDS ${q.rule.rate}%`, why: q.rule.why, date: q.counts });
@@ -355,7 +427,7 @@
     people(role) {
       return done(names(role).map(who => { const c = s.contacts[who] || {}, es = s.entries.filter(e => B.person(s, e.who) === who && roleOf(e) === role); return { who, gstin: c.gstin || '', state: I.STATES[c.state || (c.gstin || '').slice(0, 2)] || '', year: B.sum(es, e => e.base), due: B.sum(es, B.balance), entries: es.length }; }));
     },
-    personForm(who) { const c = s.contacts[who] || {}; return done({ was: who || '', who: who || '', ...personOf(who), onBank: c.onBank || '', terms: c.terms ?? s.us.terms, tds: c.tds || 0, joined: Object.keys(s.contacts).filter(w => s.contacts[w].joined === who), entries: s.entries.filter(e => B.person(s, e.who) === who).length }); },
+    personForm(who) { const c = s.contacts[who] || {}; return done({ was: who || '', who: who || '', ...personOf(who), onBank: c.onBank || '', terms: c.terms ?? s.us.terms, tds: c.tds || 0, joined: Object.keys(s.contacts).filter(w => s.contacts[w].joined === who), entries: [...s.entries, ...s.deals].filter(e => B.person(s, e.who) === who).length }); },
     savePerson(d, role, join) {
       const wrong = [], who = d.who.trim(), n = I.gstNumber(d.gstin), pan = (d.pan || '').trim().toUpperCase(), old = d.was;
       if (!who) wrong.push(['who', 'Add a name.']);
@@ -368,14 +440,14 @@
       if (old && theirs && n.value && theirs !== n.value) return done({ wrong: [['who', `${twin} is already in your list with a different GST number, so they can’t be joined. Use a name that tells them apart.`]] });
       if (twin && !join) return done(old ? { twin } : { wrong: [['who', `${twin} is already in your list.`]] });
       if (old && twin) { // a link, not a move: entries already made keep the old name, so audited years aren't touched
-        s.contacts[old] = { ...s.contacts[old], joined: twin }; s.drafts.filter(x => x.who === old).forEach(x => { x.who = twin; });
+        s.contacts[old] = { ...s.contacts[old], joined: twin }; [...s.drafts, ...s.deals].filter(x => x.who === old).forEach(x => { x.who = twin; });
         if (!(s.contacts[twin] || {}).tds && (s.contacts[old] || {}).tds) s.contacts[twin] = { ...s.contacts[twin], tds: s.contacts[old].tds };
         B.stamp(s, `Joined ${old} with ${twin}`); return done({ who: twin });
       }
       const to = who, base = s.contacts[old] || {}, tds = +d.tds;
       if (old && old !== to) {
         s.entries.filter(e => e.who === old).forEach(e => { if (e.no && !e.buyer.name) e.buyer.name = old; e.who = to; });
-        s.drafts.filter(x => x.who === old).forEach(x => { x.who = to; });
+        [...s.drafts, ...s.deals].filter(x => x.who === old).forEach(x => { x.who = to; });
         if (s.reported[old]) { s.reported[to] = (s.reported[to] || 0) + s.reported[old]; delete s.reported[old]; }
         delete s.contacts[old]; Object.values(s.contacts).filter(c => c.joined === old).forEach(c => { c.joined = to; });
       }
@@ -389,7 +461,7 @@
       return done({ who: to });
     },
     separate(who) { const from = s.contacts[who].joined; delete s.contacts[who].joined; B.stamp(s, `Separated ${who} from ${from}`); return done(true); },
-    dropPerson(who) { if (s.entries.some(e => B.person(s, e.who) === who) || Object.values(s.contacts).some(c => c.joined === who)) return done({ wrong: true }); delete s.contacts[who]; B.stamp(s, `Removed ${who}`); return done(true); },
+    dropPerson(who) { if ([...s.entries, ...s.deals].some(e => B.person(s, e.who) === who) || Object.values(s.contacts).some(c => c.joined === who)) return done({ wrong: true }); delete s.contacts[who]; B.stamp(s, `Removed ${who}`); return done(true); },
     saveThing(was, d) {
       const wrong = [], what = d.what.trim(), code = d.code.trim(), price = ui.paise(d.price);
       if (!what) wrong.push(['what', 'Say what you sell.']);

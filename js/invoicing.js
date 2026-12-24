@@ -64,7 +64,7 @@
   const earliest = s => s.entries.reduce((d, e) => e.no && e.date > d ? e.date : d, s.start);
   function invoice(s, d) {
     const p = d.person || {}, gst = gstNumber(p.gstin), state = gst.state || p.state || '', inter = !!state && state !== s.us.state, wrong = [];
-    const items = d.lines.map(l => { const amt = Math.round((Number(l.qty) || 0) * paise(l.price)); return { what: (l.what || '').trim(), code: (l.code || '').trim(), qty: Number(l.qty) || 0, price: paise(l.price), rate: +l.rate, amt, gst: tax(amt, +l.rate, inter) }; });
+    const items = d.lines.map(l => { const amt = Math.round((Number(l.qty) || 0) * paise(l.price)); return { what: (l.what || '').trim(), code: (l.code || '').trim(), qty: Number(l.qty) || 0, price: paise(l.price), rate: +l.rate, amt, gst: tax(amt, +l.rate, inter), ...(l.of === undefined ? {} : { of: l.of }) }; }); // of: which line of the order this invoices
     const real = items.filter((_, i) => !blank(d.lines[i])), base = B.sum(real, i => i.amt), total = base + B.sum(real, i => i.gst);
     if (!(d.who || '').trim()) wrong.push(['who', 'Say who it is for.']);
     if (gst.wrong) wrong.push(['gstin', gst.wrong]);

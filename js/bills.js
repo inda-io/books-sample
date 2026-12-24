@@ -1,24 +1,29 @@
 const ask = new URLSearchParams(location.search);
 Vue.createApp({
-  data: () => ({ step: '', key: when.key, all: null, show: 'unpaid', said: '', lists: { suppliers: [], cats: [], rates: [] }, d: null, q: null, first: {}, editing: '', tried: false, separate: false, shot: '', pdf: false, e: null, less: null }),
+  components: { Trail: Papers.parts.Trail, Files: Papers.parts.Files },
+  data: () => ({ step: '', key: when.key, all: null, show: 'unpaid', said: '', lists: { suppliers: [], cats: [], rates: [] }, d: null, q: null, first: {}, editing: '', tried: false, separate: false, shot: '', pdf: false, e: null, less: null, finished: false }),
   computed: {
+    openDeals() { return this.all.deals.filter(r => !r.over).length + this.all.drafts.length; },
+    deals() { return this.all.deals.filter(r => this.finished || !r.over); },
     label() { return Books.period(this.key).label; },
     tds() { return this.e.adj.filter(a => a.type === 'tds').reduce((n, a) => n + a.amt, 0); },
     tdsDue() { return Invoicing.tdsDue(this.e.adj.find(a => a.type === 'tds').date.slice(0, 7)); },
   },
   async created() {
     if (ask.has('id')) { document.querySelector('.when').hidden = true; this.e = await api.paper(ask.get('id')); this.step = 'view'; if (ask.has('saved')) this.said = 'Saved.'; return; }
-    if (['new', 'for', 'edit'].some(k => ask.has(k))) {
+    if (['new', 'for', 'edit', 'deal'].some(k => ask.has(k))) {
       document.querySelector('.when').hidden = true;
       this.editing = ask.has('for') ? 'for' : ask.has('edit') ? 'edit' : '';
-      this.lists = await api.lists(); this.d = await api.billForm(ask.get('for') || ask.get('edit')); this.first = { who: this.d.who };
+      this.lists = await api.lists(); this.d = await api.billForm(ask.get('for') || ask.get('edit'), ask.get('deal')); this.first = { who: this.d.who };
       await this.quote(); this.step = 'edit'; return;
     }
     when.watch(async k => { this.key = k; this.all = await api.bills(k); });
-    this.all = await api.bills(this.key); this.step = 'list';
+    this.all = await api.bills(this.key); this.step = 'list'; if (ask.has('deals')) this.show = 'deals';
   },
   methods: {
     ...ui,
+    ...Papers.draftFiles,
+    async attach(n) { this.e.files = await api.attach(this.e.id, n); }, async detach(f) { this.e.files = await api.detach(this.e.id, f.id); },
     who: e => e.who,
     async quote() { this.q = await api.billQuote(this.d); },
     bad(field) { return this.tried && this.q.wrong.some(w => w[0] === field); },

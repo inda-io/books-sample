@@ -4,7 +4,8 @@
   // The menu holds daily work only. Everything else lives under Manage, or under the page it belongs to.
   const under = { 'import.html': 'accounts.html', 'tax.html': 'manage.html', 'accountant.html': 'manage.html', 'settings.html': 'manage.html', 'close.html': 'manage.html', 'journals.html': 'manage.html', 'fix.html': 'manage.html' };
   const here = location.pathname.split('/').pop(), { period, addMonths, monthName } = Books, { first, last } = api.limits();
-  const timeless = ['import.html', 'manage.html', 'settings.html', 'close.html', 'journals.html', 'fix.html'].includes(here);
+  if (here === 'deal.html') { const a = new URLSearchParams(location.search); under[here] = /^P/.test(a.get('id') || a.get('deal') || a.get('copy') || '') || a.get('new') === 'purchase' || api.draftStage(a.get('draft')) === 'purchase' ? 'bills.html' : 'invoices.html'; }
+  const timeless = ['deal.html', 'import.html', 'manage.html', 'settings.html', 'close.html', 'journals.html', 'fix.html'].includes(here);
   let key = new URLSearchParams(location.search).get('p');
   if (!/^\d{4}-(\d\d|Q[1-4]|FY)$/.test(key || '')) key = api.startPeriod();
   document.body.insertAdjacentHTML('afterbegin', `

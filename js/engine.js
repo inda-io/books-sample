@@ -143,7 +143,7 @@
   const days = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
   function candidates(s, l) {
     const text = l.text.toUpperCase().replace(/[-\/]/g, ''), dir = Math.sign(l.amt);
-    return s.entries.filter(e => e.kind !== 'move' && sign(e) === dir && balance(e) > 0 && e.date <= l.date
+    return s.entries.filter(e => e.kind !== 'move' && sign(e) === dir && balance(e) > 0 && (e.date <= l.date || e.deal) // money can come before the invoice made from an order
       && ((e.no && text.includes(e.no.toUpperCase().replace(/[-\/]/g, ''))) || known(s, e.who, l.text.toUpperCase())));
   }
   const fee = gap => { const base = Math.round(gap / 1.18); return { type: 'fee', amt: gap, gst: gap - base, label: 'Gateway fee' }; };
@@ -414,5 +414,5 @@
     return { ours, z };
   }
 
-  g.Books = { closedText, person, over, isAudited, auditYear, audit, FINAL, KINDS, chart, headOf, isClosed, nextToClose, finished, changedMonth, checks, headTotal, close, reopen, postJournal, reverseJournal, addHead, fixable, nowOf, fix, own, dayName, CATS, MOVES, GST_HEADS, sum, transfer, gstOf, totalOf, adjOf, paidOf, balance, open, entry, account, accountName, shortName, ledgerName, sign, period, addMonths, lastDay, monthName, journal, balances, candidates, explain, fee, suggest, match, matchNew, matchTransfer, create, accept, certain, undo, start, seller, zoho, stamp, rs };
+  g.Books = { closedText, person, over, isAudited, auditYear, audit, FINAL, KINDS, chart, headOf, isClosed, nextToClose, finished, changedMonth, checks, headTotal, close, reopen, postJournal, reverseJournal, addHead, fixable, nowOf, fix, own, dayName, CATS, MOVES, GST_HEADS, sum, transfer, gstOf, totalOf, adjOf, paidOf, balance, open, known, entry, account, accountName, shortName, ledgerName, sign, period, addMonths, lastDay, monthName, journal, balances, candidates, explain, fee, suggest, match, matchNew, matchTransfer, create, accept, certain, undo, start, seller, zoho, stamp, rs };
 })(globalThis);

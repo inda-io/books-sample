@@ -45,7 +45,7 @@
       <button type="button" class="pair" :aria-expanded="at === r.id" @click="toggle(r)">
         <span class="half"><time>{{ day(r.date) }}</time><span class="text">{{ r.text }}<small v-if="acct === 'all'">{{ r.account }}</small></span><b :class="{ in: r.amt > 0 }">{{ money(r.amt, true) }}</b></span>
         <span class="seam"></span>
-        <span class="half" v-if="r.open"><span class="text" v-if="r.q.kind !== 'unknown'">{{ r.q.books }}<small v-if="r.q.who">{{ r.q.who }}</small></span><span class="text ask" v-else>What was this?</span><b v-if="r.q.gap" class="gap">{{ money(Math.abs(r.q.gap)) }} {{ r.q.gap > 0 ? 'gap' : 'extra' }}</b></span>
+        <span class="half" v-if="r.open"><span class="text" v-if="r.q.kind !== 'unknown'">{{ r.q.books }}<small v-if="r.q.who">{{ r.q.who }}</small></span><span class="text ask" v-else>{{ r.q.deal ? r.q.deal.no + ', no ' + (r.amt > 0 ? 'invoice' : 'bill') + ' yet' : 'What was this?' }}</span><b v-if="r.q.gap" class="gap">{{ money(Math.abs(r.q.gap)) }} {{ r.q.gap > 0 ? 'gap' : 'extra' }}</b></span>
         <span class="half" v-else><span class="text">{{ r.books }}<small>{{ [r.who, ...r.notes].filter(Boolean).join(', ') }}</small></span><b class="ok">Matched</b></span>
       </button>
 
@@ -64,6 +64,7 @@
             <button type="button" class="quiet" v-for="id in r.q.entries" @click="sheet = id">Open {{ r.amt > 0 ? (/^[EM]-/.test(id) ? 'entry' : id) : 'bill' }}</button>
           </div>
           <div class="acts" v-else>
+            <a v-if="r.q.deal" class="main" :href="(r.q.deal.side === 'sell' ? 'invoices' : 'bills') + '.html?deal=' + r.q.deal.id">{{ r.q.deal.side === 'sell' ? 'Make the invoice' : 'Add the bill' }}</a>
             <template v-if="r.amt < 0"><button type="button" class="second" v-for="w in ['Office supplies', 'Staff food', 'Travel', 'Personal']" @click="quick(r, w)">{{ w }}</button></template>
             <template v-else><button type="button" class="second" @click="more(r, true)">A sale</button><button type="button" class="second" @click="moveIn(r, 'Owner put money in')">My own money</button><button type="button" class="second" @click="moveIn(r, 'Loan received')">A loan</button></template>
             <button type="button" class="quiet" @click="more(r)">Something else</button>
@@ -140,6 +141,7 @@
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/invoicing.js"></script>
+<script src="js/deals.js"></script>
 <script src="js/api.js"></script>
 <script src="js/layout.js"></script>
 <script src="js/accounts.js"></script>

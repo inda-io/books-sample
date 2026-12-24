@@ -14,13 +14,16 @@
   <template v-if="step === 'list' && all">
     <div class="head"><h1>Bills</h1>
       <dl class="tally"><div><dt>You owe suppliers</dt><dd>{{ money(all.sums.due) }}</dd></div><div v-if="all.sums.back"><dt>Refunds due to you</dt><dd>{{ money(all.sums.back) }}</dd></div><div v-if="all.sums.advance"><dt>Paid extra</dt><dd>{{ money(all.sums.advance) }}</dd></div><div v-if="all.sums.late" class="uneven"><dt>Late</dt><dd>{{ money(all.sums.late) }}</dd></div></dl>
-      <a class="main" href="bills.html?new">Add a bill</a></div>
+      <div class="side"><a class="second" href="deal.html?new=purchase">New purchase order</a><a class="main" href="bills.html?new">Add a bill</a></div></div>
     <p class="wait" v-if="all.sums.seen">{{ all.sums.seen }} {{ all.sums.seen === 1 ? 'bill looks' : 'bills look' }} paid, but the payment isn’t matched yet. <a :href="'accounts.html?p=' + key">Go to Accounts</a></p>
     <div class="tabs" role="group" aria-label="Show">
-      <button type="button" v-for="[k, t] in [['unpaid', 'To pay, any month'], ['missing', 'Paid without a bill' + (all.missing.length ? ' (' + all.missing.length + ')' : '')], ['rows', 'All in ' + label]]" :aria-pressed="show === k" @click="show = k">{{ t }}</button></div>
+      <button type="button" v-for="[k, t] in [['unpaid', 'To pay, any month'], ['deals', 'Purchase orders' + (openDeals ? ' (' + openDeals + ')' : '')], ['missing', 'Paid without a bill' + (all.missing.length ? ' (' + all.missing.length + ')' : '')], ['rows', 'All in ' + label]]" :aria-pressed="show === k" @click="show = k">{{ t }}</button></div>
     <p class="said" role="status">{{ said }}</p>
     <table class="list papers" v-if="show === 'missing' && all.missing.length"><thead><tr><th>Paid to</th><th>What for</th><th class="n">Paid</th><th></th></tr></thead><tbody>
       <tr v-for="e in all.missing"><th>{{ e.who }}</th><td>{{ e.what }}, {{ day(e.date) }}</td><td class="n">{{ money(e.total) }}</td><td class="n"><a class="quiet" :href="'bills.html?for=' + e.id">Add the bill</a></td></tr></tbody></table>
+    <template v-else-if="show === 'deals'"><p v-for="d in all.drafts">Draft: <a class="quiet" :href="'deal.html?draft=' + d.id">{{ d.who || 'No supplier yet' }}{{ d.what ? ', ' + d.what : '' }}</a></p><table class="list papers" v-if="deals.length"><thead><tr><th>Supplier</th><th>What for</th><th>Where it stands</th><th class="n">Total</th><th class="n">To be billed</th></tr></thead><tbody>
+      <tr v-for="r in deals" :key="r.id" :class="{ shut: r.over }"><th><a :href="'deal.html?id=' + r.id">{{ r.who }}</a></th><td>{{ r.no }}, {{ r.what }}</td><td :class="'st-' + r.state">{{ r.status }}</td><td class="n" data-label="Total">{{ money(r.total) }}</td><td class="n" data-label="Left">{{ r.over ? '' : money(r.left) }}</td></tr></tbody></table>
+      <p v-else>No open purchase orders. You don’t need one to add a bill.</p><button type="button" class="quiet" v-if="all.deals.some(r => r.over)" @click="finished = !finished">{{ finished ? 'Hide finished ones' : 'Show finished ones (' + all.deals.filter(r => r.over).length + ')' }}</button></template>
     <table class="list papers" v-else-if="show !== 'missing' && all[show].length"><thead><tr><th>Supplier</th><th>What for</th><th>Payment</th><th class="n">Total</th><th class="n">To pay</th></tr></thead><tbody>
       <tr v-for="e in all[show]" :key="e.id"><th><a :href="'bills.html?id=' + e.id">{{ e.who }}</a></th><td>{{ e.what }}, {{ day(e.date) }}</td><td :class="'st-' + e.state">{{ status(e) }}</td><td class="n" data-label="Total">{{ money(e.total) }}</td><td class="n" data-label="To pay"><b v-if="e.balance > 0">{{ money(e.balance) }}</b><template v-else-if="e.balance">{{ money(-e.balance) }} back</template><template v-else>{{ money(0) }}</template></td></tr></tbody></table>
     <p v-else>{{ { unpaid: 'Every bill is paid.', missing: 'You have a bill for everything you paid.', rows: 'No bills in ' + label + '.' }[show] }}</p>
@@ -54,6 +57,8 @@
       <aside class="beside">
         <div class="note" v-if="q.paidFor.length && !separate"><strong>Have you already paid this?</strong>
           <p v-for="e in q.paidFor">{{ money(q.total) }} to {{ who(e) }} on {{ day(e.date) }} has no bill.<br><button type="button" class="second" @click="d.entry = e.id; quote()">Yes, add the bill to it</button></p><button type="button" class="quiet" @click="separate = true">No, this is another one</button></div>
+        <div class="note" v-if="q.orders.length && !d.entry"><strong>Is this for {{ q.orders.length === 1 ? 'your order' : 'one of your orders' }}?</strong><p v-for="r in q.orders">{{ r.no }}, {{ r.what }}, {{ money(r.left) }}<br><button type="button" class="second" @click="d.deal = r.id; quote()">Yes, it is for {{ r.no }}</button></p></div>
+        <div :class="q.po.diff > 0 ? 'trouble' : 'note'" v-if="q.po && q.total"><strong>{{ q.po.diff > 0 ? money(q.po.diff) + ' more than ' + q.po.no : q.po.diff < 0 ? 'Part of ' + q.po.no : 'Agrees with ' + q.po.no }}</strong>{{ q.po.diff > 0 ? 'Only ' + money(q.po.left) + ' was left to bill. Ask the supplier why before you pay.' : q.po.diff < 0 ? money(-q.po.diff) + ' stays open for a later bill.' : 'The bill is what you ordered.' }} <button v-if="!d.entry" type="button" class="quiet" @click="d.deal = ''; quote()">Not for this order</button></div>
         <p class="note" v-if="q.late">{{ q.late }} is closed, so this bill counts from {{ long(q.counts) }}. It keeps its own date.</p>
         <template v-if="q.total">
           <h2>{{ q.paid ? 'Already paid' : 'Pay ' + money(q.pay) }}</h2>
@@ -73,6 +78,7 @@
         <p v-else>Type the total from the bill. GST and TDS are worked out here.</p>
         <div class="trouble" role="alert" v-if="tried && q.wrong.length"><strong>Before you save it</strong><ul><li v-for="w in q.wrong">{{ w[1] }}</li></ul></div>
         <div class="acts"><button type="button" class="main" @click="save">Save bill</button><a class="quiet" href="bills.html">Cancel</a></div>
+        <files :files="[...(q.po ? q.po.files : []), ...d.files]" @add="addFiles" @remove="dropFile"></files>
       </aside>
     </div>
     <datalist id="suppliers"><option v-for="c in lists.suppliers" :value="c"></option></datalist>
@@ -82,6 +88,7 @@
     <template v-if="!e"><h1>There’s no such bill</h1><p class="acts"><a class="main" href="bills.html">See all bills</a></p></template>
     <template v-else>
     <div class="head"><h1>Bill from {{ e.who }}</h1><a class="second" href="bills.html?new">Add another</a></div>
+    <trail v-if="e.trail" :steps="e.trail" :deal="e.deal" :at="e.id"></trail>
     <div class="desk">
       <article class="doc">
         <dl class="facts wide"><div><dt>What for</dt><dd>{{ e.what }}</dd></div><div><dt>Bill number</dt><dd>{{ e.ref || 'Not recorded' }}</dd></div><div><dt>Bill date</dt><dd>{{ longDay(e.date) }}<template v-if="e.counts !== e.date">, counted from {{ longDay(e.counts) }}</template></dd></div><div><dt>Pay by</dt><dd>{{ longDay(e.due) }}</dd></div><div v-if="e.file"><dt>Photo or PDF</dt><dd>{{ e.file }}</dd></div></dl>
@@ -104,6 +111,7 @@
         <form v-if="less" class="ask-box" @submit.prevent="credit"><p>The supplier gives you this when they reduce or cancel a bill. The GST comes off what you claim, from today.</p>
           <div class="fields"><label>Their credit note number<input v-model="less.no"></label><label>Amount, with GST<input v-model="less.amt" inputmode="decimal"></label><label>Why<select v-model="less.why"><option v-for="w in ['Price reduced', 'Goods returned', 'Billed by mistake', 'Work not done']">{{ w }}</option></select></label></div>
           <p class="trouble" role="alert" v-if="less.wrong">{{ less.wrong }}</p><div class="acts"><button class="main">Add credit note</button><button type="button" class="quiet" @click="less = null">Back</button></div></form>
+        <files :files="e.files" :here="e.ref" @add="attach" @remove="detach"></files>
       </aside>
     </div>
     </template>
@@ -113,8 +121,10 @@
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/invoicing.js"></script>
+<script src="js/deals.js"></script>
 <script src="js/api.js"></script>
 <script src="js/layout.js"></script>
+<script src="js/papers.js"></script>
 <script src="js/bills.js"></script>
 </body>
 </html>
