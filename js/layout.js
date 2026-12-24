@@ -10,28 +10,35 @@
   document.body.insertAdjacentHTML('afterbegin', `
     <div class="sample">Sample screens with a made-up company. Nothing here is real. <button type="button" id="again">Start again</button></div>
     <header class="bar"><strong class="name">${api.company()}</strong><nav aria-label="Main">${pages.map(([h, t]) => `<a href="${h}"${h === (under[here] || here) ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav></header>
-    <div class="when"><button type="button" id="earlier" aria-label="Earlier"></button><select id="period" aria-label="Period"></select><button type="button" id="later" aria-label="Later"></button></div>`);
+    <div class="when"><select id="year" aria-label="Financial year"></select><button type="button" id="earlier" aria-label="Earlier"></button><select id="period" aria-label="Month or quarter"></select><button type="button" id="later" aria-label="Later"></button></div>`);
   document.querySelector('.bar .name').after(document.querySelector('.when'));
   document.getElementById('again').onclick = () => { api.reset(); location.reload(); };
   if (under[here] === 'manage.html') document.querySelector('main').insertAdjacentHTML('beforebegin', '<p class="up"><a href="manage.html">Back to Manage</a></p>');
   const $ = id => document.getElementById(id), reach = k => { const p = period(k); return p.to >= first && p.from <= last; };
-  function choices() {
-    const groups = { Months: [], Quarters: [], Years: [] };
-    for (let m = last.slice(0, 7); m >= first.slice(0, 7); m = addMonths(m, -1)) groups.Months.push(m);
-    const fy = d => +d.slice(0, 4) - (+d.slice(5, 7) < 4 ? 1 : 0);
-    for (let y = fy(last); y >= fy(first); y--) { for (let q = 4; q; q--) if (reach(`${y}-Q${q}`)) groups.Quarters.push(`${y}-Q${q}`); groups.Years.push(`${y}-FY`); }
-    return Object.entries(groups).map(([t, ks]) => `<optgroup label="${t}">${ks.map(k => `<option value="${k}">${k.endsWith('FY') ? 'Year ' : ''}${period(k).label}</option>`).join('')}</optgroup>`).join('');
+  // The year is picked on its own. The arrows move through its months or quarters and stop at its ends.
+  const yearOf = k => { const d = period(k).from; return +d.slice(0, 4) - (+d.slice(5, 7) < 4 ? 1 : 0); };
+  const within = k => reach(k) && yearOf(k) === yearOf(key), option = (k, t) => `<option value="${k}">${t}</option>`;
+  function choices(y) {
+    const months = Array.from({ length: 12 }, (_, i) => addMonths(`${y}-03`, 12 - i)).filter(reach), quarters = [4, 3, 2, 1].map(q => `${y}-Q${q}`).filter(reach);
+    return option(`${y}-FY`, 'Whole year') + `<optgroup label="Months">${months.map(k => option(k, monthName(k).slice(0, -5))).join('')}</optgroup><optgroup label="Quarters">${quarters.map(k => option(k, period(k).label.slice(0, -5))).join('')}</optgroup>`;
   }
-  $('period').innerHTML = choices();
+  // The same month or quarter in another year, or the nearest one that has begun.
+  function inYear(y) {
+    const t = key.slice(5), k = /^\d/.test(t) ? `${+t < 4 ? y + 1 : y}-${t}` : `${y}-${t}`;
+    if (reach(k)) return k;
+    const near = period(k).from > last ? last : first; return t[0] === 'Q' ? [1, 2, 3, 4].map(q => `${y}-Q${q}`).find(q => period(q).from <= near && near <= period(q).to) : near.slice(0, 7);
+  }
+  for (let y = yearOf(last.slice(0, 7)); y >= yearOf(first.slice(0, 7)); y--) $('year').insertAdjacentHTML('beforeend', option(y, period(`${y}-FY`).label));
   function show() {
     const p = period(key), url = new URL(location.href);
-    $('period').value = key; $('earlier').disabled = !reach(p.prev); $('later').disabled = !reach(p.next);
+    $('year').value = yearOf(key); $('period').innerHTML = choices(yearOf(key)); $('period').value = key; $('earlier').disabled = !within(p.prev); $('later').disabled = !within(p.next);
     if (!timeless) url.searchParams.set('p', key); history.replaceState(null, '', url);
     document.querySelectorAll('.bar nav a').forEach(a => { a.search = '?p=' + key; });
   }
   if (timeless) document.querySelector('.when').hidden = true;
   const watchers = [];
   g.when = { get key() { return key; }, set(k) { key = k; show(); watchers.forEach(f => f(k)); }, watch(f) { watchers.push(f); } };
+  $('year').onchange = () => g.when.set(inYear(+$('year').value));
   $('period').onchange = () => g.when.set($('period').value);
   $('earlier').onclick = () => g.when.set(period(key).prev);
   $('later').onclick = () => g.when.set(period(key).next);
