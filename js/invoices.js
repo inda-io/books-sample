@@ -6,7 +6,7 @@ const Sender = {
   template: `<form class="sender" @submit.prevent="$emit('send', { how, address })">
     <div class="tabs" role="group" aria-label="How to send it"><button type="button" v-for="[k, t] in [['email', 'Email'], ['whatsapp', 'WhatsApp'], ['self', 'By hand']]" :aria-pressed="how === k" @click="how = k">{{ t }}</button></div>
     <div class="fields" v-if="how === 'email'"><label>To<input type="email" v-model="address" required></label></div>
-    <p v-if="how === 'self'">Print it or save it as a PDF on the next screen, and give it to them yourself.</p>
+    <p v-if="how === 'self'">Print it or download the PDF on the next screen, and give it to them yourself.</p>
     <div class="fields" v-else><label>Message<textarea v-model="words"></textarea></label></div>
     <p class="hint" v-if="how !== 'self'">{{ how === 'email' ? 'The invoice goes with it as a PDF.' : 'A link to the invoice goes with it.' }} In these sample screens nothing is really sent.</p>
     <div class="acts"><button class="main">{{ button }}</button><button type="button" class="quiet" @click="$emit('back')">Back</button></div></form>`,
@@ -63,6 +63,7 @@ Vue.createApp({
     /* after it is sent */
     async refresh(text) { this.e = await api.paper(this.e.id); this.message = await api.message(this.e); this.cashNote = api.cashNote(this.e.balance); this.mode = ''; this.said = text; },
     print() { window.print(); },
+    pdf() { this.said = `${this.e.no}.pdf downloads here in the real app. These sample screens don’t make the file.`; },
     async resend({ how }) { const late = this.e.state === 'late'; await api.resend(this.e.id, how); await this.refresh(late ? 'Reminder sent.' : 'Sent again.'); },
     async cash() { await api.payCash(this.e.id); await this.refresh('Added to your cash.'); },
     startCredit() { this.less = { amt: this.e.balance > 0 ? ui.plain(this.e.balance) : '', why: 'Sent by mistake', wrong: '' }; this.mode = 'credit'; },

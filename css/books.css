@@ -149,6 +149,10 @@ li:not(.open) .seam { background: var(--stamp); }
 .fix p { max-width: 68ch; margin-top: .25rem; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem 1rem; margin-top: 1rem; }
 .done .acts { margin-top: 0; }
+.icon { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; }
+.icon svg { width: 1.625rem; height: 1.625rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; }
+.icon text { fill: currentColor; stroke: none; font-size: 9px; font-weight: 700; }
+.acts .icon + .icon { margin-left: -.375rem; }
 .strip { display: flex; max-width: 44rem; height: 2.25rem; margin-top: 1rem; }
 .strip span { flex-basis: 0; min-width: 6px; }
 .strip .paid { padding: .375rem .75rem; overflow: hidden; background: var(--stamp); color: #fff; font-weight: 600; white-space: nowrap; border-radius: 3px 0 0 3px; }
